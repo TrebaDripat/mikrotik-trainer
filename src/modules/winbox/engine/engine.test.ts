@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it } from 'vitest'
+import { addItem, findItem } from '@/core/router/edit'
 import { stateAfter } from '@/core/router/presets'
+import type { Item } from '@/core/router/types'
 import { useApp } from '@/store'
-import { clickTarget, currentSnapshot, setField, startQuest } from './actions'
+import { DIALOGS, WINDOWS } from '../config/registry'
+import { clickTarget, currentCtx, currentSnapshot, openDialog, openWindow, saveComment, setField, startQuest } from './actions'
 import { nextMove, playQuest } from './driver'
 import { questDef } from './lookup'
 import { questProgress } from './progress'
@@ -33,6 +36,9 @@ describe('квест NAT', () => {
     clickTarget('menu:ip')
     expect(now().at).toBe('menu:ip.firewall')
     clickTarget('menu:ip.firewall')
+    // Firewall открывается на Filter Rules: сначала ведём на нужную вкладку.
+    expect(now().at).toBe('win:firewall/tab:nat')
+    clickTarget('win:firewall/tab:nat')
     clickTarget('win:firewall/nat/btn:add')
     expect(now()).toEqual({ title: 'Chain: srcnat', at: 'dlg:nat-rule/field:chain' })
     setField('dlg:nat-rule/field:chain', 'srcnat')
@@ -42,7 +48,7 @@ describe('квест NAT', () => {
 
   it('закрытый диалог возвращает к кнопке «+», а ранний OK не сохраняет половину правила', () => {
     startQuest('nat', 'v6')
-    for (const target of ['menu:ip', 'menu:ip.firewall', 'win:firewall/nat/btn:add']) clickTarget(target)
+    for (const target of ['menu:ip', 'menu:ip.firewall', 'win:firewall/tab:nat', 'win:firewall/nat/btn:add']) clickTarget(target)
     clickTarget('dlg:nat-rule/btn:ok')
     expect(app().config.nat).toHaveLength(0)
     expect(app().nudge?.text).toContain('Chain: srcnat')
@@ -62,11 +68,39 @@ describe('окна', () => {
 
   it('кнопки списка выключают, удаляют, а Undo возвращает', () => {
     app().loadConfig(stateAfter('nat', 'v6'))
-    for (const target of ['menu:ip', 'menu:ip.firewall', 'win:firewall/nat/row:nat:1', 'win:firewall/nat/btn:disable']) clickTarget(target)
+    for (const target of ['menu:ip', 'menu:ip.firewall', 'win:firewall/tab:nat', 'win:firewall/nat/row:nat:1', 'win:firewall/nat/btn:disable']) clickTarget(target)
     expect(app().config.nat[0]?.disabled).toBe(true)
     clickTarget('win:firewall/nat/btn:remove')
     expect(app().config.nat).toHaveLength(0)
     clickTarget('bar:undo')
     expect(app().config.nat).toHaveLength(1)
+  })
+})
+
+/** Галочка, крестик и комментарий меняют запись сразу, а диалог в это время хранит свой черновик. */
+describe('открытый диалог не спорит со списком', () => {
+  it.each(DIALOGS.filter((def) => def.collection).map((def) => def.id))('%s: подпись и выключение переживают OK', (id) => {
+    const def = DIALOGS.find((item) => item.id === id)!
+    const collection = def.collection!
+    let checked = 0
+    for (const version of ['v6', 'v7'] as const) {
+      app().setVersion(version)
+      app().loadConfig(addItem(stateAfter('vlan', version), 'routes', { id: 'route:1', dstAddress: '10.0.0.0/8', gateway: '203.0.113.1', distance: 1, checkGateway: '', disabled: false, comment: '' }))
+      const item = (app().config[collection] as Item[]).find(({ id: itemId }) => def.load?.(itemId, currentCtx()))
+      const host = WINDOWS.find((w) => (!w.versions || w.versions.includes(version)) && w.tabs.some((tab) => tab.list?.collection === collection))
+      if (!item || !host) continue
+      const { id: tabId, list } = host.tabs.find((tab) => tab.list?.collection === collection)!
+      openWindow(host.id, tabId)
+      openDialog(id, { itemId: item.id })
+      clickTarget(`dlg:${id}/btn:comment`)
+      saveComment('подпись')
+      clickTarget(`win:${host.id}/${tabId}/row:${item.id}`)
+      clickTarget(`win:${host.id}/${tabId}/btn:disable`)
+      clickTarget(`dlg:${id}/btn:ok`)
+      expect(app().message).toBeNull()
+      expect(findItem(app().config, collection, item.id)).toEqual({ ...item, comment: 'подпись', disabled: !list!.alwaysOn })
+      checked++
+    }
+    expect(checked).toBeGreaterThan(0)
   })
 })

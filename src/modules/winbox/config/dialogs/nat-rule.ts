@@ -1,13 +1,15 @@
 import { addItem, findItem, nextId, updateItem } from '@/core/router/edit'
 import { natRule } from '@/core/router/presets'
 import type { NatRule } from '@/core/router/types'
+import { parseRanges } from '@/shared/net/ip'
 import { defineDialog } from '../../engine/define'
-import { matcherError, matcherFields } from '../matcher'
+import { cleanMatcher, expected, isPorts, matcherError, matcherFields } from '../matcher'
 import { plain } from '../options'
 
 type NatDraft = Omit<NatRule, 'id'>
 
 const toAddresses = (action: string) => ['src-nat', 'dst-nat', 'netmap'].includes(action)
+const toPorts = (action: string) => action !== 'accept'
 
 export const natRuleDialog = defineDialog<NatDraft>({
   id: 'nat-rule',
@@ -42,7 +44,7 @@ export const natRuleDialog = defineDialog<NatDraft>({
         { kind: 'text', key: 'logPrefix', label: 'Log Prefix', optional: true, hint: 'Слово, по которому запись легко найти в журнале.' },
         { kind: 'divider', key: 'line-2' },
         { kind: 'text', key: 'toAddresses', label: 'To Addresses', optional: true, when: (d) => toAddresses(d.action), hint: 'На какой адрес заменить. Для проброса порта — внутренний адрес камеры или сервера.' },
-        { kind: 'text', key: 'toPorts', label: 'To Ports', optional: true, when: (d) => d.action !== 'accept', hint: 'На какой порт заменить. Для проброса — порт, который слушает само устройство.' },
+        { kind: 'text', key: 'toPorts', label: 'To Ports', optional: true, when: (d) => toPorts(d.action), hint: 'На какой порт заменить. Для проброса — порт, который слушает само устройство.' },
       ],
     },
     { id: 'statistics', label: 'Statistics', stub: 'Сколько пакетов поймало правило. Счётчик растёт на единицу с каждым новым соединением, а не с каждым пакетом.' },
@@ -59,14 +61,18 @@ export const natRuleDialog = defineDialog<NatDraft>({
   },
   validate: (draft, _ctx, itemId) => {
     const what = itemId === null ? 'add New NAT Rule' : 'change NAT Rule <>'
+    if (toAddresses(draft.action) && draft.toAddresses && parseRanges(draft.toAddresses) === null) return expected('To Addresses', 'ip address')
+    if (toPorts(draft.action) && draft.toPorts && !isPorts(draft.toPorts)) return expected('To Ports', 'integer')
     if (draft.action === 'masquerade' && draft.chain !== 'srcnat') return `Couldn't ${what} - masquerade action must be in srcnat chain (6)`
     if (draft.action === 'dst-nat' && draft.chain !== 'dstnat') return `Couldn't ${what} - dst-nat action must be in dstnat/output chains (6)`
     return matcherError(draft, what)
   },
   save: (draft, ctx, itemId) => {
-    if (itemId !== null) return { config: updateItem(ctx.config, 'nat', itemId, draft), itemId }
+    // Поля, которых при таком Action на экране нет, в правило не попадают.
+    const rule: NatDraft = { ...cleanMatcher(draft), toAddresses: toAddresses(draft.action) ? draft.toAddresses : '', toPorts: toPorts(draft.action) ? draft.toPorts : '' }
+    if (itemId !== null) return { config: updateItem(ctx.config, 'nat', itemId, rule), itemId }
     const id = nextId(ctx.config, 'nat')
-    return { config: addItem(ctx.config, 'nat', { ...draft, id }), itemId: id }
+    return { config: addItem(ctx.config, 'nat', { ...rule, id }), itemId: id }
   },
   status: (draft) => [draft.disabled ? 'disabled' : 'enabled'],
 })

@@ -1,6 +1,6 @@
 import { clickTarget, confirmStep, currentSnapshot, dragRow, openRow, setField, startQuest } from './actions'
 import { questDef } from './lookup'
-import { questProgress } from './progress'
+import { questProgress, stepTitle } from './progress'
 import { parseTarget, resolveTarget } from './targets'
 import type { QuestStep, Snapshot, StepAction } from './types'
 import type { RosVersion } from '@/core/router/types'
@@ -38,28 +38,42 @@ export function runMove(move: Move, step: QuestStep) {
   setField(target, value ? [...now, option] : now.filter((item) => item !== option))
 }
 
+/** Больше движений ни одному квесту не нужно: дальше он уже ходит по кругу. */
+export const LIMIT = 400
+
+/** Всё, что может поменять одно движение. */
+export const fingerprint = (s: Snapshot) => JSON.stringify([s.windows, s.openMenu, s.openAddMenu, s.safeMode, [...s.confirmed], s.config])
+
 /**
- * Пройти квест от начала до конца без интерфейса. Возвращает заголовки шагов в порядке прохождения.
- * Бросает ошибку с названием шага, на котором квест застрял.
+ * Пройти начатый квест без интерфейса с того места, где он сейчас. Возвращает заголовки шагов в порядке прохождения.
+ * Бросает ошибку с названием шага, на котором квест застрял. watch видит каждое движение перед тем, как его сделают.
  */
-export function playQuest(id: QuestId, version: RosVersion, limit = 400): string[] {
-  startQuest(id, version)
+export function finishQuest(watch?: (move: Move, s: Snapshot) => void): string[] {
+  const { activeQuest } = useApp.getState()
+  if (!activeQuest) return []
+  const { id, version } = activeQuest
   const quest = questDef(id, version)
   const log: string[] = []
-  for (let i = 0; i < limit; i++) {
+  for (let i = 0; i < LIMIT; i++) {
     if (!useApp.getState().activeQuest) return log
     const s = currentSnapshot()
     const { step, stage } = questProgress(quest, s)
-    const before = JSON.stringify([s.windows, s.openMenu, s.openAddMenu, [...s.confirmed], s.config])
+    const title = stepTitle(step, s)
     const move = nextMove(step, s)
+    watch?.(move, s)
     runMove(move, step)
     const { message, nudge } = useApp.getState()
-    if (message) throw new Error(`${id}:${version}, этап «${stage.title}», шаг «${step.title}» (${move.target}): ${message.text}`)
-    const after = currentSnapshot()
-    if (useApp.getState().activeQuest && JSON.stringify([after.windows, after.openMenu, after.openAddMenu, [...after.confirmed], after.config]) === before) {
-      throw new Error(`${id}:${version}, этап «${stage.title}», шаг «${step.title}» ничего не изменил: ${move.target} ${JSON.stringify(move.action)}${nudge ? ` (${nudge.text})` : ''}`)
+    if (message) throw new Error(`${id}:${version}, этап «${stage.title}», шаг «${title}» (${move.target}): ${message.text}`)
+    if (useApp.getState().activeQuest && fingerprint(currentSnapshot()) === fingerprint(s)) {
+      throw new Error(`${id}:${version}, этап «${stage.title}», шаг «${title}» ничего не изменил: ${move.target} ${JSON.stringify(move.action)}${nudge ? ` (${nudge.text})` : ''}`)
     }
-    if (log.at(-1) !== step.title) log.push(step.title)
+    if (log.at(-1) !== title) log.push(title)
   }
-  throw new Error(`${id}:${version}: квест не закончился за ${limit} движений`)
+  throw new Error(`${id}:${version}: квест не закончился за ${LIMIT} движений`)
+}
+
+/** Пройти квест от начала до конца. */
+export function playQuest(id: QuestId, version: RosVersion, watch?: (move: Move, s: Snapshot) => void): string[] {
+  startQuest(id, version)
+  return finishQuest(watch)
 }

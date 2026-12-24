@@ -94,6 +94,8 @@ export interface ListDef {
   collection?: CollectionKey
   /** Почему с этой строкой так нельзя (текст ошибки WinBox) или null. */
   refuse?: (rowId: string, operation: 'remove' | 'disable', ctx: Ctx) => string | null
+  /** Такие записи не выключаются: галочки и крестика над списком нет. */
+  alwaysOn?: boolean
   /** Правила firewall перетаскивают мышкой. */
   reorder?: boolean
   buttons?: ListButton[]
@@ -248,6 +250,8 @@ export interface DialogDef<D = Draft> {
   save: (draft: D, ctx: Ctx, itemId: string | null) => { config: RouterConfig; itemId: string }
   /** Даёт кнопки Disable, Comment, Copy, Remove. */
   collection?: CollectionKey
+  /** Каких из них у этой записи в WinBox нет: гнездо не скопируешь, профиль с паролем не выключишь. */
+  without?: (itemId: string | null, ctx: Ctx) => ('disable' | 'copy' | 'remove')[]
   /** Динамическую запись (флаг D) менять нельзя: вместо OK, Cancel, Apply остаётся OK. */
   locked?: (itemId: string, ctx: Ctx) => boolean
   buttons?: DialogButton<D>[]
@@ -287,6 +291,7 @@ export interface Snapshot extends Ctx {
   windows: WbWindow[]
   openMenu: string | null
   openAddMenu: string | null
+  safeMode: boolean
   confirmed: ReadonlySet<string>
 }
 
@@ -319,6 +324,11 @@ export interface QuestStep {
   action: StepAction | ((s: Snapshot) => StepAction)
   /** stepId - полный id шага: по нему проверяют, нажато ли «Понятно» (s.confirmed). */
   done: (s: Snapshot, stepId: string) => boolean
+  /**
+   * Другой заголовок, пока шаг ведёт к записи, созданной с ошибкой. text и tip тогда не показываем:
+   * они про новую запись, а что исправить, говорит mistake этапа.
+   */
+  instead?: (s: Snapshot) => string | null
 }
 
 export interface QuestStage {
