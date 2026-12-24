@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { plain } from '@/shared/bench/ansi'
-import { catalogOpens, certText, orderSaves, pageOpens, patchFile, reboot, reloadUnit, runLine, saveText, shopServer, startUnit, stopUnit, textOf, visit, type Machine } from '.'
+import { kubeLaptop, shopCluster } from '@/core/cluster'
+import { gitLaptop } from '@/core/git'
+import { catalogOpens, certText, orderSaves, pageOpens, patchFile, reboot, reloadUnit, runLine, saveText, shopServer, startUnit, stopUnit, text, textOf, usedSpace, visit, withFiles, GB, type Machine } from '.'
 
 /** Набрать строки подряд, вернуть сервер и последний ответ. */
 function type(m: Machine, ...lines: string[]) {
@@ -122,4 +124,17 @@ it('новый сертификат на диске nginx замечает то�
   const renewed = patchFile(expired, '/etc/letsencrypt/live/shop.example/fullchain.pem', () => certText(server.now, server.now + 90 * day))
   expect(visit(renewed).failure).toBe('expired')
   expect(pageOpens(reloadUnit(renewed, 'nginx').m)).toBe(true)
+})
+
+it('стыки: замены через «;», опустошённый файл, подпись коммита в редакторе, магазин в кластере', () => {
+  expect(type(server, "echo раз два | sed 's/раз/один/; s/два/три/'").out).toBe('один три\n')
+  const heavy = withFiles(server, { '/var/log/shop/debug.log': text('x\n', { size: 20 * GB }) })
+  const { m: light } = type(heavy, 'sudo truncate -s 0 /var/log/shop/debug.log')
+  expect(usedSpace(light)).toBeLessThan(usedSpace(heavy) - 19 * GB)
+  const repo = gitLaptop({ past: [{ message: 'Первый', files: { 'a.txt': 'раз\n' } }] })
+  const { state, edit } = runLine(type(repo, 'echo два >> a.txt', 'git add a.txt').m, 'git commit')
+  expect(edit).toBeDefined()
+  const saved = saveText(state, edit!.path, 'Второй\n')
+  expect(saved.out).toMatch(/\[main [0-9a-f]{7}\] Второй/)
+  expect(type(kubeLaptop({ cluster: shopCluster() }), 'curl -s -o /dev/null -w %{http_code} https://shop.example').out).toBe('200\n')
 })

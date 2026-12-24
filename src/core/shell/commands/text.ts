@@ -224,22 +224,26 @@ const sed: Command = {
     const opts = parseArgs(ctx, sed.manual)
     if (isResult(opts)) return opts
     const [rule = '', ...files] = opts.rest
-    const change = /^s(.)(.*?)\1(.*?)\1([gi]*)$/.exec(rule)
     const range = /^(\d+)(?:,(\d+|\$))?p$/.exec(rule)
     const { list, err } = sources(ctx, files)
     if (range && opts.has('-n')) {
       const [, from = '1', to = from] = range
       return { out: joined(list.flatMap(({ text }) => linesOf(text)).slice(Number(from) - 1, to === '$' ? undefined : Number(to))), err }
     }
-    if (!change) return notHere("sed здесь умеет только замену 's/старое/новое/g' и печать строк: sed -n '10,20p'")
-    const [, , from = '', to = '', flags = ''] = change
-    let search: RegExp
-    try {
-      search = new RegExp(from, flags.includes('g') ? 'g' : '')
-    } catch {
-      return { err: `sed: -e expression #1, char ${rule.length}: Invalid regular expression\n`, code: 1 }
+    // Несколько замен через «;» выполняются по очереди.
+    const swaps: ((line: string) => string)[] = []
+    for (const part of rule.split(/;\s*(?=s[^\w\s])/)) {
+      const change = /^\s*s(.)(.*?)\1(.*?)\1([gi]*)\s*$/.exec(part)
+      if (!change) return notHere("sed здесь умеет только замену 's/старое/новое/g' и печать строк: sed -n '10,20p'")
+      const [, , from = '', to = '', flags = ''] = change
+      try {
+        const search = new RegExp(from, flags.includes('g') ? 'g' : '')
+        swaps.push((line) => line.replace(search, to.replaceAll('$', '$$$$').replace(/\\(\d)/g, '$$$1')))
+      } catch {
+        return { err: `sed: -e expression #1, char ${rule.length}: Invalid regular expression\n`, code: 1 }
+      }
     }
-    const swap = (text: string) => linesOf(text).map((line) => line.replace(search, to.replaceAll('$', '$$$$').replace(/\\(\d)/g, '$$$1')))
+    const swap = (text: string) => linesOf(text).map((line) => swaps.reduce((now, one) => one(now), line))
     if (!opts.has('-i')) return { out: joined(list.flatMap(({ text }) => swap(text))), err, code: err ? 2 : 0 }
     let { m } = ctx
     let failed = err
@@ -251,6 +255,19 @@ const sed: Command = {
     return { m, err: failed, code: failed ? 4 : 0 }
   },
 }
+
+/** Опустошить файл, не удаляя: программа, которая в него пишет, этого не заметит, а место вернётся сразу. */
+const truncate = command({ about: 'обрезает файл до нужного размера', flags: { '-s': 'до какого размера; 0 — опустошить' }, takes: ['-s'], args: ['какой файл'] }, (ctx, opts) => {
+  if (opts.get('-s') !== '0') return notHere('truncate здесь умеет только опустошать: truncate -s 0 файл')
+  let { m } = ctx
+  let err = ''
+  for (const file of opts.rest) {
+    const next = writeFile(m, file, '', ctx.user)
+    if (isError(next)) err += `truncate: cannot open '${file}' for writing: ${FS_TEXT[next]}\n`
+    else m = next
+  }
+  return { m, err, code: err ? 1 : 0 }
+})
 
 const tr: Command = {
   manual: { about: 'заменяет одни буквы другими', flags: { '-d': 'удалить эти буквы', '-s': 'сжать повторы в один знак' }, args: ['какие', 'на какие'] },
@@ -357,6 +374,7 @@ export const commands: Record<string, Command> = {
   cut,
   awk,
   sed,
+  truncate,
   tr,
   tee,
   diff,

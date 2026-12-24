@@ -25,7 +25,7 @@ export function Goals({ goals }: { goals: Goal[] }) {
   return (
     <Panel aria-label="Чего добиться" className="p-4">
       <h2 className="text-[15px] font-semibold">Чего добиться</h2>
-      <ol className="mt-2 grid gap-x-6 gap-y-3 min-[820px]:grid-cols-2">
+      <ol className={cx('mt-2 grid gap-x-6 gap-y-3', goals.length > 1 && 'min-[820px]:grid-cols-2')}>
         {goals.map((goal, index) => {
           const ok = done[goal.id] ?? false
           return (

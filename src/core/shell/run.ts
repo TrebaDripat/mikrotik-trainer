@@ -1,8 +1,10 @@
+import { finishEdit } from '@/core/git/run'
 import type { Manual, RunResult } from '@/shared/bench/types'
 import { plain } from '@/shared/bench/ansi'
 import { tokenize, type Op, type Word } from '@/shared/bench/tokens'
 import { cannotOpen, cannotRun, LIVE, noSpace, notFound, syntaxError, unclosed, type Voice } from './complaints'
 import { crontabOwner, saveCrontab } from './cron'
+import { tick } from './docker/engine'
 import { expandWord, SHELL_PID, UnboundError, type Scope } from './expand'
 import { absolute, allowed, exists, find, FS_TEXT, homeOf, isError, readFile, textOf, writeFile } from './fs'
 import { parse, type Stage } from './parse'
@@ -317,7 +319,8 @@ export function runLine(m: Machine, line: string): RunResult<Machine> {
   const now = m.now + THINK
   const start: Machine = { ...m, now, procs: m.procs.filter((proc) => !proc.until || proc.until > now), history: [...m.history, typed].slice(-200) }
   const run = execute(start, typed, { user: m.user, params: [LIVE], who: LIVE, strict: { ...RELAXED }, tty: true, depth: 0 })
-  return { state: { ...run.m, last: run.code }, out: (typed === line ? '' : `${typed}\n`) + run.screen, code: run.code, clear: run.clear, edit: run.edit }
+  // Контейнеры живут и между командами docker: после reboot их сразу видно в ps, ss и free.
+  return { state: tick({ ...run.m, last: run.code }), out: (typed === line ? '' : `${typed}\n`) + run.screen, code: run.code, clear: run.clear, edit: run.edit }
 }
 
 /** Записать файл из редактора: от имени того, кто открыл. */
@@ -326,7 +329,10 @@ export function saveText(m: Machine, path: string, text: string, user = m.user):
   const owner = crontabOwner(path)
   if (owner && (user === owner || user === 'root')) return saveCrontab(later, owner, path, text)
   const next = writeFile(later, path, text, user)
-  return isError(next) ? { state: m, out: `[ Error writing ${path}: ${FS_TEXT[next]} ]`, code: 1 } : { state: next, out: '', code: 0 }
+  if (isError(next)) return { state: m, out: `[ Error writing ${path}: ${FS_TEXT[next]} ]`, code: 1 }
+  // Это была подпись к коммиту: git ждал её и теперь закончит.
+  const done = finishEdit(next, path, user)
+  return { state: done?.m ?? next, out: `${done?.err ?? ''}${done?.out ?? ''}`, code: done?.code ?? 0 }
 }
 
 export { absolute }

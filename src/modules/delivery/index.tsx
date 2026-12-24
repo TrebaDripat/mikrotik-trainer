@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { workInfo, type LineId, type WorkId } from '@/shared/devops/works'
+import { useSessionState } from '@/shared/session'
 import { Segmented, WhyPanel, type Why } from '@/shared/ui'
 import { useApp } from '@/store'
 
@@ -60,7 +61,8 @@ const STAND_OF: Partial<Record<WorkId, LineId>> = {
 export default function DeliveryModule() {
   const line = useApp((s) => s.line)
   const setLine = useApp((s) => s.setLine)
-  const [open, setOpen] = useState(true)
+  // Прочитали и свернули - больше не раскрываем: на узком экране панель занимает четверть высоты.
+  const [open, setOpen] = useSessionState('delivery-why', () => true)
   const pending = useApp((s) => s.pendingDevWork)
   useEffect(() => {
     if (!pending || workInfo(pending).place !== 'delivery') return

@@ -1,3 +1,4 @@
+import { fromStreet, streetDoor } from '@/core/cluster/street'
 import type { Manual } from '@/shared/bench/types'
 import { isResult, notHere, parseArgs } from '../args'
 import { publishedAt } from '../docker/net'
@@ -26,6 +27,8 @@ export const containerAt = (m: Machine, ip: string) => m.docker?.containers.find
 
 /** Постучать в порт с самого сервера. far - чужая машина: что там слушает, учебный сервер не знает. */
 export function knock(m: Machine, ip: string, port: number): 'open' | 'refused' | 'timeout' | 'far' {
+  // На стенде с кластером магазин живёт в нём, а не на этом компьютере.
+  if (m.kube && ip === SHOP.publicIp) return streetDoor(m, port)
   const box = containerAt(m, ip)
   if (box) return box.listen.some((item) => item.port === port && item.proto === 'tcp' && item.ip !== '127.0.0.1') ? 'open' : 'refused'
   if (!isSelf(m, ip)) return 'far'
@@ -39,6 +42,7 @@ export function knock(m: Machine, ip: string, port: number): 'open' | 'refused' 
 
 /** Спросить с самого сервера: у магазина, у программы на порту или прямо у контейнера. */
 export function request(m: Machine, ip: string, ask: Required<Omit<Ask, 'from'>>, agent: string): Omit<Visit, 'location'> & { location?: string } {
+  if (m.kube && ip === SHOP.publicIp) return fromStreet(m, ask)
   const box = containerAt(m, ip)
   return box ? askContainer(m, box, ask.port, false, { ...ask, client: ip.replace(/\d+$/, '1'), agent }) : visit(m, { ...ask, from: 'inside' })
 }
