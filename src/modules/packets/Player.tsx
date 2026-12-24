@@ -77,7 +77,7 @@ export function Player({ scenario }: { scenario: Scenario }) {
           scenario={scenario}
           steps={steps}
           index={index}
-          className={cx('border-y border-line', fork ? 'h-[clamp(564px,calc(100dvh-284px),720px)] min-[1000px]:h-[clamp(548px,calc(100dvh-284px),720px)]' : 'h-[clamp(564px,calc(100dvh-242px),720px)] min-[1000px]:h-[clamp(548px,calc(100dvh-242px),720px)]')}
+          className={cx('border-y border-line', fork ? 'h-[clamp(564px,calc(100dvh-var(--app-header)-228px),720px)] min-[1000px]:h-[clamp(548px,calc(100dvh-var(--app-header)-228px),720px)]' : 'h-[clamp(564px,calc(100dvh-var(--app-header)-186px),720px)] min-[1000px]:h-[clamp(548px,calc(100dvh-var(--app-header)-186px),720px)]')}
         />
         <div className="flex items-center justify-between gap-4 rounded-b-xl bg-paper px-4 py-2 min-[760px]:sticky min-[760px]:bottom-0 min-[760px]:z-10">
           <PlaybackControls playback={playback} labels={steps.map((item) => item.title)} />

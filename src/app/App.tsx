@@ -1,9 +1,12 @@
 import { Suspense, useEffect } from 'react'
 import { motion, MotionConfig } from 'framer-motion'
+import { trackInfo } from '@/shared/tracks'
+import { RichMode } from '@/shared/ui'
+import { useApp } from '@/store'
 import { Header } from './Header'
 import { ModuleBoundary } from './ModuleBoundary'
 import { MODULES } from './modules'
-import { useModuleId } from './navigation'
+import { useModuleId, useModulePage } from './navigation'
 
 /** Раздел с диска открывается мгновенно, поэтому надпись появляется, только если он и правда задержался. */
 function Loading() {
@@ -14,17 +17,25 @@ function Loading() {
   )
 }
 
-/** Оболочка: шапка со вкладками и один открытый раздел. Поля страницы каждый раздел ставит сам. */
+/** Оболочка: шапка с направлениями и вкладками и один открытый раздел. Поля страницы каждый раздел ставит сам. */
 export function App() {
   const current = useModuleId()
-  const active = MODULES.find((module) => module.id === current) ?? MODULES[0]
+  const page = useModulePage()
+  const active = MODULES.find((module) => module.id === current) ?? MODULES[0]!
+  const { track, title } = active
+  const isPath = current === trackInfo(track).home
+  const visit = useApp((state) => state.visit)
   const View = active.view
 
   useEffect(() => {
-    document.title = `${active.title} — Сеть на пальцах`
+    // Уроки называют вкладку сами.
+    if (!isPath) document.title = `${title} — ${trackInfo(track).brand}`
     // Новый раздел читают с начала, а не с того места, до которого долистали прошлый. Уроки помнят своё место сами.
-    if (active.id !== 'path') document.documentElement.scrollTop = 0
-  }, [active.title, active.id])
+    if (!isPath) document.documentElement.scrollTop = 0
+  }, [title, track, isPath])
+
+  // Переключатель направлений вернёт сюда же, а без адреса приложение откроется в этом направлении.
+  useEffect(() => visit(track, `#/${current}${page && `/${page}`}`), [visit, track, current, page])
 
   useEffect(() => {
     // Разделы разной высоты: без вечной полосы прокрутки шапка прыгала бы на её ширину при каждом переходе.
@@ -33,11 +44,13 @@ export function App() {
 
   return (
     <MotionConfig reducedMotion="user">
-      <Header current={current} />
+      <Header current={active} />
       <main>
         <ModuleBoundary key={current}>
           <Suspense fallback={<Loading />}>
-            <View />
+            <RichMode value={track === 'devops' ? 'code' : 'words'}>
+              <View />
+            </RichMode>
           </Suspense>
         </ModuleBoundary>
       </main>

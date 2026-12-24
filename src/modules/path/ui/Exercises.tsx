@@ -181,7 +181,7 @@ export function PickBlock({ ask, title, lines, right, why }: Of<'pick'>) {
               <Rich text={why} />
             </Verdict>
           ) : (
-            <Verdict ok={false}>Посмотри ещё раз, что в этой строке говорит о причине.</Verdict>
+            <Verdict ok={false}>Сравни эту строку с вопросом ещё раз.</Verdict>
           ))}
       </div>
     </Exercise>

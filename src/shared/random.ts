@@ -1,5 +1,5 @@
 /** Перемешивание, которое не меняется от показа к показу: порядок зависит только от текста вопроса. */
-function seedOf(text: string): number {
+export function seedOf(text: string): number {
   let seed = 2166136261
   for (const char of text) seed = Math.imul(seed ^ char.codePointAt(0)!, 16777619)
   return seed >>> 0

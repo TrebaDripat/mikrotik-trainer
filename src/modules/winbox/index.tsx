@@ -33,10 +33,10 @@ export default function WinboxModule() {
   }, [work])
 
   return (
-    <div className="grid gap-3 p-3 min-[1100px]:h-[calc(100dvh-56px)] min-[1100px]:min-h-[624px] min-[1100px]:grid-cols-[minmax(0,1fr)_320px] min-[1340px]:grid-cols-[minmax(0,1fr)_360px]">
+    <div className="grid gap-3 p-3 min-[1100px]:h-[calc(100dvh-var(--app-header))] min-[1100px]:min-h-[624px] min-[1100px]:grid-cols-[minmax(0,1fr)_320px] min-[1340px]:grid-cols-[minmax(0,1fr)_360px]">
       <div className="min-h-0 min-w-0">
         <p className="mb-2 text-[15px] text-ink-2 min-[944px]:hidden">Удобнее с компьютера: окна WinBox рассчитаны на большой экран. Здесь макет можно двигать пальцем вбок.</p>
-        <div className="h-[max(600px,calc(100dvh-452px))] overflow-x-auto overflow-y-hidden min-[1100px]:h-full">
+        <div className="h-[max(600px,calc(100dvh-var(--app-header)-396px))] overflow-x-auto overflow-y-hidden min-[1100px]:h-full">
           <div data-wb-root className="relative h-full min-w-[920px] min-[1100px]:min-w-[740px]">
             <WinBox />
             <Spotlight />

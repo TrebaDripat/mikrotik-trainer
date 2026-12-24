@@ -1,0 +1,11 @@
+/** Учебный кластер Kubernetes: движок, готовые кластеры и ноутбук с kubectl. */
+export type * from './types'
+export { deletePod, scale, setLoad, setNode } from './actions'
+export { rolloutOf, type Rollout } from './controllers'
+export { programOf } from './images'
+export { kubeLaptop, saveKube, tickMachine } from './laptop'
+export { MANIFESTS } from './manifests'
+export { emptyCluster, shopCluster } from './presets'
+export { fromStreet, streetDoor } from './street'
+export { tick } from './tick'
+export { endpointsOf, visitKube } from './visit'

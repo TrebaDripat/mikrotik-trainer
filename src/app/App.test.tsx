@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { stateAfter } from '@/core/router/presets'
 import { createInitialConfig } from '@/core/router/initial'
-import { LESSONS } from '@/shared/lessons'
+import { COURSES } from '@/shared/lessons'
 import { useApp } from '@/store'
 import { App } from './App'
 import { goToModule } from './navigation'
@@ -13,6 +13,8 @@ vi.mock('@/modules/path', () => ({ default: () => <p>путь админа</p> }
 vi.mock('@/modules/packets', () => ({ default: () => <p>раздел пакетов</p> }))
 vi.mock('@/modules/subnets', () => ({ default: () => <p>раздел подсетей</p> }))
 vi.mock('@/modules/cheatsheet', () => ({ default: () => <p>раздел шпаргалки</p> }))
+vi.mock('@/modules/devops', () => ({ default: () => <p>путь DevOps</p> }))
+vi.mock('@/modules/terminal', () => ({ default: () => <p>раздел терминала</p> }))
 vi.mock('@/modules/winbox', () => ({
   default: () => {
     if (trouble.on) throw new Error('раздел упал')
@@ -29,7 +31,9 @@ HTMLDialogElement.prototype.close = function () {
 }
 
 const app = () => useApp.getState()
-const tab = (name: RegExp) => screen.getByRole('link', { name })
+const tabs = () => within(screen.getByRole('navigation', { name: 'Разделы' }))
+const tab = (name: RegExp) => tabs().getByRole('link', { name })
+const track = (name: string) => within(screen.getByRole('navigation', { name: 'Направление' })).getByRole('link', { name })
 const hash = async (value: string) => {
   await act(async () => {
     location.hash = value
@@ -49,7 +53,7 @@ describe('вкладки и адрес', () => {
     render(<App />)
     expect(await screen.findByText('путь админа')).toBeInTheDocument()
     expect(tab(/Путь админа/)).toHaveAttribute('aria-current', 'page')
-    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['#/path', '#/packets', '#/subnets', '#/winbox', '#/cheatsheet'])
+    expect(tabs().getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['#/path', '#/packets', '#/subnets', '#/winbox', '#/cheatsheet'])
   })
 
   it('следует за адресом: закладка, «Назад» и переход из другого раздела', async () => {
@@ -65,6 +69,28 @@ describe('вкладки и адрес', () => {
     expect(await screen.findByText('путь админа')).toBeInTheDocument()
     await hash('#/неизвестно')
     expect(await screen.findByText('путь админа')).toBeInTheDocument()
+  })
+})
+
+describe('направления', () => {
+  it('переключатель меняет разделы, а при возврате открывает то место, где остановились', async () => {
+    await hash('#/winbox')
+    render(<App />)
+    expect(await screen.findByText('раздел WinBox')).toBeInTheDocument()
+    expect(track('DevOps')).toHaveAttribute('href', '#/devops')
+    await hash('#/devops')
+    expect(await screen.findByText('путь DevOps')).toBeInTheDocument()
+    expect(tabs().getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual(['#/devops', '#/terminal', '#/git', '#/delivery', '#/cluster', '#/oncall', '#/notes'])
+    expect(track('DevOps')).toHaveAttribute('aria-current', 'true')
+    expect(track('Сети')).toHaveAttribute('href', '#/winbox')
+    await hash('#/terminal')
+    expect(document.title).toBe('Сервер и терминал — DevOps на пальцах')
+  })
+
+  it('без адреса приложение открывается в том направлении, где были в прошлый раз', async () => {
+    useApp.setState({ track: 'devops' })
+    render(<App />)
+    expect(await screen.findByText('путь DevOps')).toBeInTheDocument()
   })
 })
 
@@ -85,7 +111,7 @@ it('упавший раздел не роняет остальные и откр
 
 describe('прогресс', () => {
   const start = async () => {
-    useApp.setState({ version: 'v7', config: stateAfter('nat', 'v7'), completed: { 'base:v7': true, 'dhcp:v7': true, 'base:v6': true }, lessonsDone: { network: true }, lastLesson: 'mask', solvedTickets: { names: true } })
+    useApp.setState({ version: 'v7', config: stateAfter('nat', 'v7'), completed: { 'base:v7': true, 'dhcp:v7': true, 'base:v6': true }, lessonsDone: { network: true, 'devops-what': true }, lastLesson: { net: 'mask', devops: 'http' }, solvedTickets: { names: true }, worksDone: { 'look-around': true } })
     app().setPackets({ scenarioId: 'arp', step: 2 })
     render(<App />)
     await screen.findByText('путь админа')
@@ -96,7 +122,7 @@ describe('прогресс', () => {
   it('считается для выбранной версии RouterOS', async () => {
     await start()
     expect(screen.getByTitle('Пройдено квестов в RouterOS v7: 2 из 10')).toHaveTextContent('v7: 2 из 10')
-    expect(screen.getByTitle(`Пройдено уроков: 1 из ${LESSONS.length}`)).toBeInTheDocument()
+    expect(screen.getByTitle(`Пройдено уроков: 1 из ${COURSES.net.lessons.length}`)).toBeInTheDocument()
     act(() => app().setVersion('v6'))
     expect(screen.getByTitle('Пройдено квестов в RouterOS v6: 1 из 10')).toBeInTheDocument()
   })
@@ -109,12 +135,24 @@ describe('прогресс', () => {
     expect(app().config.nat).toHaveLength(1)
   })
 
-  it('после подтверждения уроки, квесты и роутер чистые, а версия и место в теории на месте', async () => {
+  it('после подтверждения уроки, квесты и роутер чистые, а версия, место в теории и второе направление на месте', async () => {
     const dialog = await start()
     fireEvent.click(dialog.getByRole('button', { name: 'Сбросить' }))
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(app()).toMatchObject({ completed: {}, lessonsDone: {}, lastLesson: null, solvedTickets: {}, config: createInitialConfig(), past: [], windows: [], version: 'v7', packets: { scenarioId: 'arp', step: 2 } })
+    expect(app()).toMatchObject({ completed: {}, lessonsDone: { 'devops-what': true }, lastLesson: { devops: 'http' }, solvedTickets: {}, config: createInitialConfig(), past: [], windows: [], version: 'v7', packets: { scenarioId: 'arp', step: 2 }, worksDone: { 'look-around': true } })
+    expect(app().lastLesson.net).toBeUndefined()
     expect(JSON.parse(localStorage.getItem('mikrotik-trainer') ?? '{}').state.completed).toEqual({})
+  })
+
+  it('в DevOps стирает только DevOps', async () => {
+    useApp.setState({ completed: { 'base:v7': true }, lessonsDone: { network: true, 'devops-what': true }, worksDone: { 'look-around': true } })
+    await hash('#/devops')
+    render(<App />)
+    await screen.findByText('путь DevOps')
+    fireEvent.click(screen.getByRole('button', { name: 'Сбросить прогресс' }))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Сбросить прогресс?' })).getByRole('button', { name: 'Сбросить' }))
+    expect(app()).toMatchObject({ completed: { 'base:v7': true }, lessonsDone: { network: true }, worksDone: {} })
+    expect(app().lessonsDone['devops-what']).toBeUndefined()
   })
 })
 
@@ -127,5 +165,11 @@ describe('память браузера', () => {
     expect(app().config.nat).toHaveLength(1)
     expect(app().config.users).toEqual(createInitialConfig().users)
     expect(app().lessonsDone).toEqual({})
+  })
+
+  it('сохранение второй версии: уроки сетей на месте, последний урок и лучший результат отнесены к сетям', async () => {
+    localStorage.setItem('mikrotik-trainer', JSON.stringify({ state: { version: 'v7', config: createInitialConfig(), completed: {}, activeQuest: null, activeTicket: null, solvedTickets: { names: true }, lessonsDone: { mask: true }, lastLesson: 'gateway', examBest: 0.8 }, version: 2 }))
+    await useApp.persist.rehydrate()
+    expect(app()).toMatchObject({ version: 'v7', lessonsDone: { mask: true }, solvedTickets: { names: true }, lastLesson: { net: 'gateway' }, examBest: { net: 0.8 }, track: 'net', worksDone: {} })
   })
 })

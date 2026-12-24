@@ -1,6 +1,10 @@
+import { DEV_LEVELS } from './devops/lessons'
+import { trackInfo, type TrackId } from './tracks'
+
 /**
  * Оглавление «Пути админа»: ступени и уроки по порядку. Сами уроки лежат в modules/path/lessons,
  * а здесь только то, что нужно всему приложению: названия, ссылки и счёт пройденного.
+ * Оглавление второго направления стоит рядом, в devops/lessons.ts; внизу оба курса собраны вместе.
  */
 export interface LessonInfo {
   id: string
@@ -181,21 +185,34 @@ export const LEVELS = [
   },
 ] as const satisfies readonly LevelInfo[]
 
-export type LevelId = (typeof LEVELS)[number]['id']
-export type LessonId = (typeof LEVELS)[number]['lessons'][number]['id']
+type AnyLevel = (typeof LEVELS)[number] | (typeof DEV_LEVELS)[number]
+export type LevelId = AnyLevel['id']
+/** Урок любого направления: id в них не повторяются. */
+export type LessonId = AnyLevel['lessons'][number]['id']
 
 export interface LessonPlace extends LessonInfo {
   id: LessonId
+  track: TrackId
   level: LevelInfo & { id: LevelId }
   /** Номер урока внутри ступени, с единицы. */
   place: number
 }
 
-/** Все уроки подряд, как их проходят. */
-export const LESSONS: readonly LessonPlace[] = LEVELS.flatMap((level) => level.lessons.map((lesson, index): LessonPlace => ({ ...lesson, level, place: index + 1 })))
+/** Курс одного направления: ступени и все уроки подряд, как их проходят. */
+export interface Course {
+  levels: readonly (LevelInfo & { id: LevelId })[]
+  lessons: readonly LessonPlace[]
+}
 
-const BY_ID = new Map<string, LessonPlace>(LESSONS.map((lesson) => [lesson.id, lesson]))
+const courseOf = (track: TrackId, levels: readonly AnyLevel[]): Course => ({
+  levels,
+  lessons: levels.flatMap((level) => level.lessons.map((lesson, index): LessonPlace => ({ ...lesson, track, level, place: index + 1 }))),
+})
+
+export const COURSES: Record<TrackId, Course> = { net: courseOf('net', LEVELS), devops: courseOf('devops', DEV_LEVELS) }
+
+const BY_ID = new Map<string, LessonPlace>([...COURSES.net.lessons, ...COURSES.devops.lessons].map((lesson) => [lesson.id, lesson]))
 
 export const lessonInfo = (id: LessonId): LessonPlace => BY_ID.get(id)!
 export const isLessonId = (id: string): id is LessonId => BY_ID.has(id)
-export const lessonHref = (id: LessonId) => `#/path/${id}`
+export const lessonHref = (id: LessonId) => `#/${trackInfo(lessonInfo(id).track).home}/${id}`

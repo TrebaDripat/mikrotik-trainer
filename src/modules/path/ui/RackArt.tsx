@@ -1,9 +1,8 @@
 import type { ReactNode } from 'react'
-import type { LevelId } from '@/shared/lessons'
 
 /**
  * Лицевые панели устройств в шкафу: у каждой ступени своё. Рисунок на тёмном корпусе 200 × 40,
- * цвета кабелей те же, что во всём приложении.
+ * цвета кабелей те же, что во всём приложении. Панели DevOps лежат в modules/devops.
  */
 const EDGE = '#5d7480'
 const DARK = '#131d24'
@@ -31,7 +30,7 @@ const Plate = ({ x, w, children }: { x: number; w: number; children: string }) =
   </g>
 )
 
-const ART: Record<LevelId, ReactNode> = {
+export const NET_ART: Record<string, ReactNode> = {
   start: (
     <g fill={DARK} stroke={LIT} strokeWidth={1.5}>
       <path d="M36 20 H84 M116 20 H164" stroke={LAN} strokeWidth={3} />
@@ -159,8 +158,8 @@ const ART: Record<LevelId, ReactNode> = {
   ),
 }
 
-export const RackArt = ({ level, className }: { level: LevelId; className?: string }) => (
+export const RackArt = ({ art, className }: { art: ReactNode; className?: string }) => (
   <svg aria-hidden viewBox="0 0 200 40" className={className}>
-    {ART[level]}
+    {art}
   </svg>
 )

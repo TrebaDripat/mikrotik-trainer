@@ -51,6 +51,10 @@
 }
 
 @layer base {
+  :root {
+    /* Высота шапки из двух рядов: по ней разделы на весь экран считают свою высоту. */
+    --app-header: 92px;
+  }
   html {
     background: var(--color-ground);
     color: var(--color-ink);
@@ -67,6 +71,12 @@
   h2,
   h3 {
     text-wrap: balance;
+  }
+  /* Команды показываем как в настоящем терминале: без слитных стрелок вместо -> и черты вместо ===. */
+  code,
+  pre,
+  .font-mono {
+    font-variant-ligatures: none;
   }
   button {
     cursor: pointer;

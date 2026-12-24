@@ -1,0 +1,61 @@
+import type { CommandGroup } from '../types'
+
+export const INFRA: CommandGroup[] = [
+  {
+    title: 'Серверы текстом',
+    cards: [
+      {
+        id: 'tf-apply',
+        task: 'Поменять облако и ничего не снести',
+        program: 'terraform',
+        run: 'terraform plan -out=«план=tfplan»',
+        more: [{ text: 'Выполнить ровно этот план', run: 'terraform apply «план=tfplan»' }],
+        parts: [['plan', 'показать, что изменится, и ничего не делать'], ['-out', 'сохранить план в файл'], ['apply', 'выполнить']],
+        screen: ['Plan: 1 to add, 0 to change, «1 to destroy».'],
+        look: 'Последняя строка и слово `destroy`. `must be replaced` — ресурс удалят и создадут заново, вместе с тем, что на нём лежит. Этого никто не просил — не применяй.',
+        care: '`apply` с файлом плана ни о чём не спросит и начнёт сразу.',
+        words: 'применить изменения облако план destroy replaced',
+        lesson: 'terraform-plan',
+      },
+      {
+        id: 'tf-drift',
+        task: 'Правил ли кто-то облако руками',
+        program: 'terraform',
+        run: 'terraform plan -refresh-only',
+        more: [{ text: 'Что Terraform считает своим', run: 'terraform state list' }],
+        parts: [['plan', 'показать, что изменится, и ничего не делать'], ['-refresh-only', 'только сверить свою запись с облаком'], ['state list', 'всё, что он создал и помнит']],
+        look: '`No changes` — расхождений нет. Знак `~` перед строкой — это поменяли мимо кода. Сделанное в облаке с нуля руками он не увидит: такого в его записи нет.',
+        words: 'дрейф расхождение консоль drift state вручную',
+        lesson: 'terraform-state',
+      },
+      {
+        id: 'tf-unlock',
+        task: 'Terraform заперт чужим запуском',
+        program: 'terraform',
+        run: 'terraform force-unlock «номер замка=3f1c9a52-7d0e-4b86-9c15-2e8a6f4b7d90»',
+        parts: [['force-unlock', 'снять замок с записи о созданном']],
+        screen: ['Lock Info:', '  ID:        «3f1c9a52-7d0e-4b86-9c15-2e8a6f4b7d90»', '  Operation: OperationTypeApply', '  Who:       «deploy@shop-1»'],
+        look: 'Номер — в самой ошибке, строка `ID`. Там же в `Who` видно, чей это запуск.',
+        care: 'Сначала спроси этого человека: его `apply` может идти прямо сейчас, и два запуска сразу испортят запись.',
+        words: 'блокировка lock state error acquiring заперт',
+        lesson: 'terraform-state',
+      },
+      {
+        id: 'an-run',
+        task: 'Настроить серверы по списку',
+        program: 'ansible',
+        run: 'ansible-playbook -i «список серверов=inventory.ini» «плейбук=site.yml» --check --diff',
+        more: [
+          { text: 'Теперь по-настоящему', run: 'ansible-playbook -i «список серверов=inventory.ini» «плейбук=site.yml»' },
+          { text: 'Дотягивается ли Ansible до серверов', run: 'ansible all -i «список серверов=inventory.ini» -m ping' },
+        ],
+        parts: [['ansible-playbook', 'выполнить [[playbook|плейбук]]: список дел для серверов'], ['-i', 'файл со списком серверов'], ['--check', 'проба, ничего не менять'], ['--diff', 'показать правки в файлах построчно'], ['-m ping', 'только зайти и ответить `pong`']],
+        screen: ['PLAY RECAP', 'shop-1   : ok=6    changed=2    unreachable=0    «failed=0»'],
+        look: 'Итог внизу: `failed=0` и `unreachable=0`. Второй запуск подряд должен дать `changed=0`: всё уже на месте.',
+        care: 'Проба пропускает задачи `shell` и `command`: что сделают они, заранее не видно.',
+        words: 'плейбук настройка серверы проба dry-run одинаково',
+        lesson: 'ansible',
+      },
+    ],
+  },
+]

@@ -1,7 +1,8 @@
 import { Component, lazy, Suspense, type ComponentType, type ReactNode } from 'react'
-import { Info } from 'lucide-react'
+import { FileText, Info } from 'lucide-react'
+import { cx } from '@/shared/cx'
 import { Rich } from '@/shared/ui'
-import { DEMOS, type DemoId } from '../demos'
+import { DEMOS } from '../demos'
 import type { Block, VersusSide } from '../types'
 import { CardsBlock, OrderBlock, PickBlock, SortBlock } from './Exercises'
 
@@ -39,7 +40,7 @@ const DemoMissing = () => <p className="text-ink-2">Живая картинка 
 
 const EmbeddedScenario = lazy(() => import('@/modules/packets/Embedded'))
 
-function DemoBlock({ id, caption }: { id: DemoId; caption: string }) {
+function DemoBlock({ id, caption }: { id: keyof typeof DEMOS; caption: string }) {
   const Demo = DEMOS[id]
   return <Figure caption={caption}>{Demo ? <LazyDemo view={Demo} /> : <DemoMissing />}</Figure>
 }
@@ -56,6 +57,38 @@ function Figure({ caption, children }: { caption: string; children: ReactNode })
           <Suspense fallback={<div className="h-64" />}>{children}</Suspense>
         </DemoBoundary>
       </div>
+    </figure>
+  )
+}
+
+/** Файл: строки как есть, пояснения справа от своих строк, на узком экране под ними. */
+function CodeFile({ title, lines, notes = [] }: Omit<Extract<Block, { kind: 'code' }>, 'kind'>) {
+  return (
+    <figure className="overflow-hidden rounded-xl border border-line bg-paper">
+      <figcaption className="flex items-center gap-2 border-b border-line bg-sunken px-4 py-2 font-mono text-[14px]">
+        <FileText aria-hidden className="size-4 shrink-0 text-ink-2" />
+        {title}
+      </figcaption>
+      <ol className="overflow-x-auto py-2">
+        {lines.map((line, index) => {
+          const note = notes.find((item) => item.line === index + 1)
+          return (
+            <li key={index} className={cx('grid gap-x-5 px-4', notes.length > 0 && 'min-[760px]:grid-cols-[minmax(0,11fr)_minmax(0,9fr)]', note && 'bg-tape-soft/45 py-0.5')}>
+              <span className="flex min-w-0 gap-3 font-mono text-[14px] leading-6">
+                <span aria-hidden className="w-5 shrink-0 text-right text-ink-3 select-none">
+                  {index + 1}
+                </span>
+                <span className={notes.length > 0 ? '[overflow-wrap:anywhere] whitespace-pre-wrap' : 'whitespace-pre'}>{line || ' '}</span>
+              </span>
+              {note && (
+                <span className="text-[15px] leading-6 text-ink-2 max-[759px]:pb-1 max-[759px]:pl-8">
+                  <Rich text={note.text} />
+                </span>
+              )}
+            </li>
+          )
+        })}
+      </ol>
     </figure>
   )
 }
@@ -138,6 +171,8 @@ function OneBlock({ block }: { block: Block }) {
           <pre className="overflow-x-auto px-4 py-3 font-mono text-[14px] leading-relaxed">{block.lines.join('\n')}</pre>
         </figure>
       )
+    case 'code':
+      return <CodeFile {...block} />
     case 'demo':
       return <DemoBlock id={block.id} caption={block.caption} />
     case 'scenario':
