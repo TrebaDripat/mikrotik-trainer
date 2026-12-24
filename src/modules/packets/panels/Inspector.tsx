@@ -40,6 +40,11 @@ export function Inspector({ steps, index }: { steps: Step[]; index: number }) {
       <p className="text-[15px]">
         <span className="text-ink-2">Внутри:</span> «{parcel.inside}»
       </p>
+      {parcel.ttl !== undefined && (
+        <p className="text-[15px]">
+          <span className="text-ink-2">Запас прыжков, TTL:</span> <span className="font-mono">{parcel.ttl}</span>
+        </p>
+      )}
       <Fields title="От кого" fields={fields.filter((field) => field.id.startsWith('from'))} />
       <Fields title="Кому" fields={fields.filter((field) => field.id.startsWith('to'))} />
     </Panel>

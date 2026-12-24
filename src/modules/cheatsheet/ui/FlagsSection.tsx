@@ -1,7 +1,6 @@
 import { cx } from '@/shared/cx'
-import { Panel } from '@/shared/ui'
+import { Panel, Rich } from '@/shared/ui'
 import { FLAGS, ROUTE_FLAGS } from '../data/flags'
-import { Rich } from './Rich'
 import { WbSample } from './WbPicture'
 
 const head = 'px-4 py-2.5 text-left text-sm font-medium text-ink-2'

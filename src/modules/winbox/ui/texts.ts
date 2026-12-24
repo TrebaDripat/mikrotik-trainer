@@ -3,9 +3,9 @@ import type { RosVersion } from '@/core/router/types'
 /** Подписи и пояснения самой рамы WinBox: всё, что одинаково у любых окон и потому не лежит в config. */
 
 /** Какой роутер «подключён»: эти слова стоят в заголовке WinBox. */
-export const ROUTER: Record<RosVersion, { ros: string; board: string; switchLabel: string }> = {
-  v6: { ros: 'v6.49.18', board: 'hAP ac^2 (arm)', switchLabel: 'RouterOS v6 (Default)' },
-  v7: { ros: 'v7.20.6', board: 'hAP ax^2 (arm64)', switchLabel: 'RouterOS v7' },
+export const ROUTER: Record<RosVersion, { board: string; switchLabel: string }> = {
+  v6: { board: 'hAP ac^2 (arm)', switchLabel: 'RouterOS v6 (Default)' },
+  v7: { board: 'hAP ax^2 (arm64)', switchLabel: 'RouterOS v7' },
 }
 
 export const MENU_LINE = [

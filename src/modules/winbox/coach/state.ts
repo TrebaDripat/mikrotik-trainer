@@ -1,4 +1,6 @@
 import { create } from 'zustand'
+import { createInitialConfig } from '@/core/router/initial'
+import { stateAfter } from '@/core/router/presets'
 import type { RosVersion } from '@/core/router/types'
 import type { QuestId } from '@/shared/quests'
 import { useApp, type AppState } from '@/store'
@@ -18,10 +20,14 @@ interface CoachState {
   seenFinish: AppState['lastCompleted']
   /** Версия, об отличиях которой уже рассказали; с неё же ученик начал. */
   seenVersion: RosVersion
+  /** Чем заняться: учиться по квестам или чинить по заявкам. */
+  tab: 'quests' | 'tickets'
+  /** В роутере стоит готовый офис, а не то, что настроил ученик. */
+  office: boolean
   demo: Demo | null
 }
 
-export const useCoach = create<CoachState>()(() => ({ seenFinish: null, seenVersion: useApp.getState().version, demo: null }))
+export const useCoach = create<CoachState>()(() => ({ seenFinish: null, seenVersion: useApp.getState().version, tab: 'quests', office: false, demo: null }))
 
 export const dismissFinish = () => useCoach.setState({ seenFinish: useApp.getState().lastCompleted })
 export const dismissVersionDiff = () => useCoach.setState({ seenVersion: useApp.getState().version })
@@ -30,5 +36,22 @@ export const dismissVersionDiff = () => useCoach.setState({ seenVersion: useApp.
 export function beginQuest(id: QuestId, version: RosVersion) {
   startQuest(id, version)
   useWbFocus.getState().show(null)
-  useCoach.setState({ seenFinish: useApp.getState().lastCompleted, seenVersion: version })
+  useCoach.setState({ seenFinish: useApp.getState().lastCompleted, seenVersion: version, tab: 'quests', office: false })
+}
+
+const EMPTY = JSON.stringify(createInitialConfig())
+
+/** Урок просит показать окно, а роутер из коробки и окно пустое. Ставим готовый офис, но свою работу ученика не трогаем никогда. */
+export function showOffice() {
+  const app = useApp.getState()
+  if (app.activeQuest || app.activeTicket || JSON.stringify(app.config) !== EMPTY) return
+  app.loadConfig(stateAfter('care', app.version))
+  useCoach.setState({ office: true })
+}
+
+export function leaveOffice() {
+  const app = useApp.getState()
+  app.setWindows(() => [])
+  app.loadConfig(createInitialConfig())
+  useCoach.setState({ office: false })
 }

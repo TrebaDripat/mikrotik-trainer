@@ -86,7 +86,19 @@ export interface WifiIface extends Item, WifiSettings {
   configurationId: string | null
 }
 
-export type Iface = EtherIface | BridgeIface | VlanIface | WlanIface | WifiIface
+/** Туннель WireGuard: только RouterOS v7. Своего MAC у него нет. */
+export interface WireguardIface extends Item {
+  kind: 'wireguard'
+  name: string
+  mac: ''
+  mtu: number
+  listenPort: string
+  /** Пустой закрытый ключ роутер создаёт сам, открытый считает по нему. */
+  privateKey: string
+  publicKey: string
+}
+
+export type Iface = EtherIface | BridgeIface | VlanIface | WlanIface | WifiIface | WireguardIface
 
 export interface BridgePort extends Item {
   ifaceId: string
@@ -158,7 +170,7 @@ export interface RuleMatcher {
   chain: string
   srcAddress: string
   dstAddress: string
-  protocol: '' | 'icmp' | 'tcp' | 'udp' | 'gre'
+  protocol: '' | 'icmp' | 'tcp' | 'udp' | 'gre' | 'ipsec-esp'
   srcPort: string
   dstPort: string
   /** id интерфейсов */
@@ -183,6 +195,8 @@ export type FilterAction = 'accept' | 'drop' | 'reject' | 'log' | 'fasttrack con
 export interface FilterRule extends Item, RuleMatcher {
   connectionState: ConnectionState[]
   connectionNatState: ('srcnat' | 'dstnat')[]
+  /** Вкладка Advanced, IPsec Policy: пакет пришёл внутри IPsec или без него. Нет поля - не открыто. */
+  ipsecPolicy?: '' | 'in ipsec' | 'in none' | 'out ipsec' | 'out none'
   action: FilterAction
   log: boolean
   logPrefix: string
@@ -235,6 +249,124 @@ export interface WifiDatapath extends Item {
   clientIsolation: boolean
 }
 
+// ---------- кто и откуда может войти в роутер ----------
+
+/** System > Users */
+export interface RouterUser extends Item {
+  name: string
+  group: '' | 'full' | 'read' | 'write'
+  password: string
+  /** Откуда можно войти: пусто - отовсюду. */
+  allowedAddress: string[]
+}
+
+export type ServiceName = 'api' | 'api-ssl' | 'ftp' | 'ssh' | 'telnet' | 'winbox' | 'www' | 'www-ssl'
+
+/** IP > Services. Список постоянный: службу можно выключить или сузить, но не удалить. */
+export interface IpService extends Item {
+  name: ServiceName
+  port: string
+  /** Пусто - отовсюду. */
+  availableFrom: string[]
+}
+
+/** Interfaces > Interface List > Lists. Встроенные all, none, dynamic и static здесь не хранятся. */
+export interface IfaceList extends Item {
+  name: string
+}
+
+export interface IfaceListMember extends Item {
+  listId: string
+  ifaceId: string
+}
+
+/** Имя встроенного списка или id своего. */
+export type ListRef = 'all' | 'none' | 'dynamic' | 'static' | (string & {})
+
+/** Вход мимо IP: Tools > MAC Server и IP > Neighbors > Discovery Settings. */
+export interface MacAccess {
+  macTelnet: ListRef
+  macWinbox: ListRef
+  macPing: boolean
+  /** На каких интерфейсах роутер рассказывает соседям своё имя, модель и версию. */
+  discovery: ListRef
+}
+
+// ---------- скорость ----------
+
+/** Queues > Simple Queues. Скорость пишут как в WinBox: 10M, 512k; пусто - unlimited. */
+export interface SimpleQueue extends Item {
+  name: string
+  /** Адрес, сеть или id интерфейса. */
+  target: string
+  /** Target Upload: сколько отправляет сам Target. */
+  uploadLimit: string
+  /** Target Download: сколько Target получает. */
+  downloadLimit: string
+}
+
+// ---------- VPN ----------
+
+export interface WireguardPeer extends Item {
+  name: string
+  ifaceId: string
+  publicKey: string
+  allowedAddress: string[]
+  endpoint: string
+  endpointPort: string
+  keepalive: string
+}
+
+/** PPP > Secrets: логины для L2TP и остальных. */
+export interface PppSecret extends Item {
+  name: string
+  password: string
+  service: 'any' | 'async' | 'l2tp' | 'ovpn' | 'pppoe' | 'pptp' | 'sstp'
+  profile: 'default' | 'default-encryption'
+  localAddress: string
+  remoteAddress: string
+}
+
+/** PPP > кнопка L2TP Server. */
+export interface L2tpServer {
+  enabled: boolean
+  defaultProfile: 'default' | 'default-encryption'
+  authentication: ('mschap2' | 'mschap1' | 'chap' | 'pap')[]
+  useIpsec: 'no' | 'yes' | 'required'
+  ipsecSecret: string
+}
+
+// ---------- уход за роутером ----------
+
+export interface RouterFile extends Item {
+  name: string
+  type: 'backup' | 'script' | 'package' | 'directory' | 'disk' | 'file'
+  size: string
+  created: string
+  /** Копия без пароля лежит в файле открытым текстом. */
+  encrypted?: boolean
+}
+
+/** System > SNTP Client в v6 и NTP Client в v7. */
+export interface NtpSettings {
+  enabled: boolean
+  /** v7 - NTP Servers, v6 - Server DNS Names или Primary NTP Server. */
+  servers: string[]
+}
+
+export interface ClockSettings {
+  autodetect: boolean
+  timeZone: string
+}
+
+/** Что с версиями. Номера версий для показа лежат рядом с окнами. */
+export interface Firmware {
+  /** RouterOS: старая, скачана и ждёт перезагрузки, свежая. */
+  system: 'old' | 'downloaded' | 'new'
+  /** Загрузчик RouterBOOT: его обновляют отдельной кнопкой и второй перезагрузкой. */
+  boot: 'old' | 'staged' | 'new'
+}
+
 export interface RouterConfig {
   identity: string
   ifaces: Iface[]
@@ -255,6 +387,19 @@ export interface RouterConfig {
   wifiSecurities: WifiSecurity[]
   wifiChannels: WifiChannel[]
   wifiDatapaths: WifiDatapath[]
+  users: RouterUser[]
+  services: IpService[]
+  ifaceLists: IfaceList[]
+  ifaceListMembers: IfaceListMember[]
+  macAccess: MacAccess
+  queues: SimpleQueue[]
+  wireguardPeers: WireguardPeer[]
+  pppSecrets: PppSecret[]
+  l2tpServer: L2tpServer
+  files: RouterFile[]
+  ntp: NtpSettings
+  clock: ClockSettings
+  firmware: Firmware
 }
 
 /** Разделы, которые являются списками записей с id. */

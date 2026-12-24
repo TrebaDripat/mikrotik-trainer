@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { natRule, stateBefore } from '@/core/router/presets'
 import { addItem } from '@/core/router/edit'
+import { QUESTS } from '@/shared/quests'
 import { useApp } from '@/store'
 import { clickTarget, openDialog, openWindow, startQuest, switchVersion } from '../engine/actions'
 import { runMove } from '../engine/driver'
@@ -39,11 +40,11 @@ afterEach(() => {
 })
 
 describe('квеста нет', () => {
-  it('показывает шесть квестов, выделяет следующий и отмечает пройденные в каждой версии', () => {
+  it('показывает все квесты, выделяет следующий и отмечает пройденные в каждой версии', () => {
     useApp.setState({ completed: { 'base:v6': true, 'nat:v7': true } })
     render(<CoachPanel />)
     const items = within(screen.getByRole('region', { name: 'Квесты' })).getAllByRole('listitem')
-    expect(items).toHaveLength(6)
+    expect(items).toHaveLength(QUESTS.length)
     expect(items[0]).toHaveTextContent('Ещё раз')
     expect(items[0]).toHaveTextContent('Пройден')
     expect(items[1]).toHaveAttribute('aria-current', 'step')

@@ -34,6 +34,8 @@ const TAB_LABELS: Record<string, string> = {
   interface: 'Interfaces',
 }
 const WINDOW_LABELS: Record<string, string> = {
+  ping: 'Ping',
+  log: 'Log',
   interfaces: 'Interfaces',
   bridge: 'Bridge',
   addresses: 'Addresses',

@@ -76,11 +76,12 @@ function SideButtons({ def, host, draft, itemId, locked }: { def: DialogDef; hos
   const present = (...ids: StandardButton[]) => ids.filter((id) => !absent.includes(id)).map((id) => button(id, isNew && id !== 'disable'))
   const button = (id: StandardButton, off = false) => {
     const text = id === 'disable' && draft.disabled ? BUTTONS.enable : BUTTONS[id]
-    return <WbButton key={id} target={`${host}/btn:${id}`} label={text.label} hint={text.hint} main={id === 'ok'} off={off} />
+    const own = id === 'ok' || id === 'cancel' || id === 'apply' ? def.standard?.[id] : undefined
+    return own === false ? null : <WbButton key={id} target={`${host}/btn:${id}`} label={own ?? text.label} hint={text.hint} main={id === 'ok'} off={off} />
   }
   const custom = (def.buttons ?? []).filter((item) => inVersion(item, ctx.version))
   const groups = [
-    locked ? [button('ok')] : [button('ok'), button('cancel'), button('apply')],
+    (locked ? [button('ok')] : [button('ok'), button('cancel'), button('apply')]).filter(Boolean),
     ...(def.collection && !locked ? [present('disable', 'comment'), present('copy', 'remove')] : []),
     custom.map((item) => (
       <WbButton key={item.id} target={`${host}/btn:${item.id}`} label={item.label} hint={item.hint ?? ('stub' in item.run ? item.run.stub : undefined)} off={!(item.enabled?.(ctx, draft, itemId) ?? true)} />

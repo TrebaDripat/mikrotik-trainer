@@ -39,7 +39,7 @@ function ListTab({ base, tab, list, selected }: { base: string; tab: TabDef; lis
       <div className="flex shrink-0 flex-wrap items-center gap-1 px-1 py-1">
         {list.add && <AddButton base={base} add={list.add} />}
         {list.collection &&
-          (list.alwaysOn ? (['remove', 'comment'] as const) : (['remove', 'enable', 'disable', 'comment'] as const)).map((id) => (
+          (['remove', 'enable', 'disable', 'comment'] as const).filter((id) => !(list.fixed && id === 'remove') && !(list.alwaysOn && (id === 'enable' || id === 'disable'))).map((id) => (
             <WbButton key={id} target={`${base}/btn:${id}`} glyph={id} label={TOOLS[id].label} hint={TOOLS[id].hint} off={!chosen} />
           ))}
         <WbButton glyph="filter" label="Filter" hint={FILTER_HINT} onPress={() => useApp.getState().setMessage({ kind: 'info', text: FILTER_HINT })} />

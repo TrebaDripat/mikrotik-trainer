@@ -22,9 +22,9 @@ export function App() {
 
   useEffect(() => {
     document.title = `${active.title} — Сеть на пальцах`
-    // Новый раздел читают с начала, а не с того места, до которого долистали прошлый.
-    document.documentElement.scrollTop = 0
-  }, [active.title])
+    // Новый раздел читают с начала, а не с того места, до которого долистали прошлый. Уроки помнят своё место сами.
+    if (active.id !== 'path') document.documentElement.scrollTop = 0
+  }, [active.title, active.id])
 
   useEffect(() => {
     // Разделы разной высоты: без вечной полосы прокрутки шапка прыгала бы на её ширину при каждом переходе.

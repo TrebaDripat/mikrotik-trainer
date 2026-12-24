@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { motion } from 'framer-motion'
-import { Megaphone, Package, ShieldCheck } from 'lucide-react'
+import { Megaphone, Package, ShieldCheck, ShieldX } from 'lucide-react'
 import { cx } from '@/shared/cx'
 import { MAC } from '@/shared/net/plan'
 import { AddressChip } from '@/shared/ui'
@@ -106,6 +106,11 @@ export function ParcelCard({ step, before, changed, relabelAt }: { step: Step; b
       <p className="flex h-7 items-center gap-1.5 px-1 pb-1 text-[15px] font-semibold">
         <Package aria-hidden className="size-4.5" />
         {parcel.name}
+        {parcel.ttl !== undefined && (
+          <span title="Запас прыжков" className={cx('ml-auto rounded-sm px-1.5 text-sm', before?.parcel.ttl !== undefined && before.parcel.ttl !== parcel.ttl ? 'bg-tape' : 'bg-paper/70')}>
+            TTL <span className="font-mono">{parcel.ttl}</span>
+          </span>
+        )}
       </p>
       <div className="rounded-sm bg-paper px-2.5 py-1">
         <SideRow part="from" side={parcel.from} before={before?.parcel.from} changed={changed} at={relabelAt} />
@@ -113,9 +118,9 @@ export function ParcelCard({ step, before, changed, relabelAt }: { step: Step; b
         <SideRow part="to" side={parcel.to} before={before?.parcel.to} changed={changed} at={relabelAt} />
       </div>
       {stamp && (
-        <Stamp tone="ok" at={0.8} className="-top-3 -right-4">
-          <ShieldCheck aria-hidden className="size-4.5" />
-          {stamp}
+        <Stamp tone={stamp.tone} at={0.8} className={parcel.ttl === undefined ? '-top-3 -right-4' : '-right-4 -bottom-4'}>
+          {stamp.tone === 'ok' ? <ShieldCheck aria-hidden className="size-4.5" /> : <ShieldX aria-hidden className="size-4.5" />}
+          {stamp.text}
         </Stamp>
       )}
     </div>

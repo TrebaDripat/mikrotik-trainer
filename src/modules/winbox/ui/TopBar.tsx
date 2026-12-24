@@ -1,3 +1,4 @@
+import { runningVersion } from '@/core/router/firmware'
 import { cx } from '@/shared/cx'
 import { PLAN } from '@/shared/net/plan'
 import { useApp } from '@/store'
@@ -15,12 +16,15 @@ export function TopBar() {
   const canUndo = useApp((s) => s.past.length > 0)
   const canRedo = useApp((s) => s.future.length > 0)
   const safe = useApp((s) => s.safeModeBackup !== null)
-  const { ros, board } = ROUTER[version]
+  const ros = useApp((s) => runningVersion(s.config.firmware, s.version))
+  // Вошёл тот, кому ещё можно: выключили admin - в заголовке уже свой пользователь.
+  const user = useApp((s) => s.config.users.find((item) => !item.disabled && item.group === 'full')?.name ?? 'admin')
+  const { board } = ROUTER[version]
   return (
     <div className="shrink-0 select-none">
       <div className="flex h-7 items-center gap-1.5 bg-white pl-2">
         <Icon name="newwinbox" />
-        <p className="min-w-0 flex-1 truncate">{`admin@${PLAN.lanGateway} (${identity}) - WinBox (64bit) ${ros} on ${board}`}</p>
+        <p className="min-w-0 flex-1 truncate">{`${user}@${PLAN.lanGateway} (${identity}) - WinBox (64bit) v${ros} on ${board}`}</p>
         <WindowsControls />
       </div>
       <div className="flex h-5 items-center bg-white px-1">

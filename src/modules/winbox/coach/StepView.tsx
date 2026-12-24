@@ -70,19 +70,20 @@ export function StepView({ now }: { now: QuestNow }) {
   }
 
   return (
-    <Panel aria-label="Квест" className="space-y-4 p-4">
+    // На узком экране колонка низкая: задание стоит первым, а вступление и «зачем» под ним.
+    <Panel aria-label="Квест" className="flex flex-col gap-4 p-4">
       <header className="space-y-2">
         <h2 className="text-[17px] leading-snug font-semibold">{questInfo(quest.id).title}</h2>
         <Progress quest={quest} stageIndex={stageIndex} stepIndex={stepIndex} />
       </header>
 
       {stageIndex === 0 && stepIndex === 0 && (
-        <p className="text-[15px]">
+        <p className="text-[15px] max-[1099px]:order-3">
           <Words>{quest.intro}</Words>
         </p>
       )}
 
-      <div>
+      <div className="max-[1099px]:order-2">
         <h3 className="text-[15px] font-semibold">{stage.title}</h3>
         <p className="text-[15px] text-ink-2">
           <Words>{stage.why}</Words>
@@ -100,7 +101,7 @@ export function StepView({ now }: { now: QuestNow }) {
         )}
       </div>
 
-      <div className="space-y-3 border-t border-line pt-4">
+      <div className="space-y-3 border-t border-line pt-4 max-[1099px]:order-1 max-[1099px]:border-t-0 max-[1099px]:pt-0">
         <div aria-live="polite" className="space-y-2">
           <h4 className="text-xl leading-tight font-semibold text-balance min-[1340px]:text-2xl">
             <Words>{stepTitle(step, snapshot)}</Words>

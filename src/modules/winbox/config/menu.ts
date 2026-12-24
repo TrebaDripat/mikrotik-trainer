@@ -8,11 +8,13 @@ import type { MenuItem } from '../engine/types'
  */
 const stub = (id: string, label: string, icon: MenuItem['icon'], text: string, diff?: string): MenuItem => ({ id, label, icon, stub: text, diff })
 const sub = (id: string, label: string, text: string, diff?: string): MenuItem => ({ id, label, stub: text, diff })
+const win = (id: string, label: string, window = id, diff?: string): MenuItem => ({ id, label, opens: { window }, diff })
+const dlg = (id: string, label: string, dialog = id, diff?: string): MenuItem => ({ id, label, opens: { dialog }, diff })
 
 const ipMenu = (version: RosVersion): MenuItem => {
   const v7 = version === 'v7'
   const items: (MenuItem | false)[] = [
-    sub('arp', 'ARP', 'Таблица «какой IP у какого MAC». Удобно посмотреть, кого роутер видит в сети.'),
+    win('arp', 'ARP'),
     !v7 && sub('accounting', 'Accounting', 'Старый учёт трафика по адресам. В v7 его убрали.'),
     { id: 'addresses', label: 'Addresses', opens: { window: 'addresses' } },
     sub('cloud', 'Cloud', 'Бесплатное имя вида xxxx.sn.mynetname.net, которое всегда указывает на твой роутер. Выручает, если белый адрес меняется.'),
@@ -25,13 +27,13 @@ const ipMenu = (version: RosVersion): MenuItem => {
     sub('ipsec', 'IPsec', 'Шифрованные туннели между офисами.'),
     sub('kid-control', 'Kid Control', 'Расписание интернета для отдельных устройств.'),
     v7 && sub('nat-pmp', 'NAT PMP', 'Программы сами просят открыть порт. То же, что UPnP, но по протоколу Apple.', 'В v6 этого пункта не было.'),
-    sub('neighbors', 'Neighbors', 'Какие MikroTik видны рядом по кабелю.'),
+    win('neighbors', 'Neighbors'),
     sub('packing', 'Packing', 'Склейка мелких пакетов на медленных каналах. Встречается редко.'),
     { id: 'pool', label: 'Pool', opens: { window: 'pool' } },
     { id: 'routes', label: 'Routes', opens: { window: 'routes' }, diff: v7 ? 'Вкладки Rules и Nexthops уехали в меню Routing, VRF — в IP > VRF. Флаги теперь вида DAd и DAc.' : undefined },
     sub('smb', 'SMB', 'Общая папка на диске роутера.'),
     sub('snmp', 'SNMP', 'Отдаёт показатели роутера системам мониторинга.'),
-    sub('services', 'Services', 'Какие двери открыты в сам роутер: winbox, ssh, www, telnet. Лишние лучше выключить.'),
+    win('services', 'Services'),
     sub('settings', 'Settings', 'Общие настройки IP: переадресация, фильтр обратного пути.'),
     sub('socks', 'Socks', 'Прокси SOCKS. Если он включён, а тебе он не нужен, роутер могли взломать.'),
     sub('tftp', 'TFTP', 'Раздача файлов для загрузки по сети.'),
@@ -75,7 +77,7 @@ const system = (v7: boolean): MenuItem => ({
   children: [
     !v7 && sub('auto-upgrade', 'Auto Upgrade', 'Обновляет сразу несколько роутеров с одного главного.'),
     sub('certificates', 'Certificates', 'Сертификаты для VPN, https и проверки серверов.'),
-    sub('clock', 'Clock', 'Дата, время и часовой пояс роутера.'),
+    dlg('clock', 'Clock'),
     sub('console', 'Console', 'Настройки последовательного порта.'),
     sub('disks', 'Disks', 'Флешки и диски, подключённые к роутеру.'),
     !v7 && sub('drivers', 'Drivers', 'Какие драйверы загружены. Заглядывают сюда редко.'),
@@ -85,21 +87,21 @@ const system = (v7: boolean): MenuItem => ({
     sub('leds', 'LEDs', 'Чем мигают лампочки на корпусе.'),
     sub('license', 'License', 'Уровень лицензии. В купленном роутере она уже есть.'),
     sub('logging', 'Logging', 'Какие события писать в Log и куда ещё их отправлять.'),
-    v7 && sub('ntp-client', 'NTP Client', 'Точное время из интернета.', 'В v6 пункт назывался SNTP Client.'),
+    v7 && dlg('ntp-client', 'NTP Client', 'ntp-client', 'В v6 пункт назывался SNTP Client.'),
     v7 && sub('ntp-server', 'NTP Server', 'Раздаёт точное время устройствам в сети.', 'В v6 пункт появлялся только с пакетом ntp.'),
-    sub('packages', 'Packages', 'Версия RouterOS и кнопка Check For Updates.'),
+    win('packages', 'Packages'),
     sub('password', 'Password', 'Сменить свой пароль. На новом роутере это первое дело.'),
     sub('ports', 'Ports', 'Последовательные порты и USB, а не гнёзда Ethernet.'),
-    sub('reboot', 'Reboot', 'Перезагрузка.'),
+    dlg('reboot', 'Reboot'),
     sub('reset', 'Reset Configuration', 'Сброс настроек. Галочка No Default Configuration оставляет роутер совсем пустым: с такого роутера и начинается первый квест.'),
     sub('resources', 'Resources', 'Модель, загрузка процессора, память и время работы без перезагрузки.'),
-    sub('routerboard', 'RouterBOARD', 'Модель платы и обновление загрузчика кнопкой Upgrade.'),
-    !v7 && sub('sntp-client', 'SNTP Client', 'Точное время из интернета.'),
+    dlg('routerboard', 'RouterBOARD'),
+    !v7 && dlg('sntp-client', 'SNTP Client', 'ntp-client', 'В v7 пункт называется NTP Client.'),
     sub('scheduler', 'Scheduler', 'Запускает скрипты по расписанию.'),
     sub('scripts', 'Scripts', 'Свои скрипты на языке RouterOS.'),
     sub('shutdown', 'Shutdown', 'Выключение. Включить обратно можно только питанием.'),
     sub('special-login', 'Special Login', 'Вход через роутер на устройство, подключённое к последовательному порту.'),
-    sub('users', 'Users', 'Кто может войти в роутер. Пользователя admin без пароля оставлять нельзя.'),
+    win('users', 'Users'),
     sub('watchdog', 'Watchdog', 'Перезагружает роутер, если он завис или пропала связь.'),
   ].filter((item) => item !== false),
 })
@@ -114,40 +116,43 @@ const tools: MenuItem = {
     sub('email', 'Email', 'Почтовый ящик, с которого роутер шлёт уведомления.'),
     sub('flood-ping', 'Flood Ping', 'Много ping подряд: ищет потери на линии.'),
     sub('graphing', 'Graphing', 'Графики загрузки каналов и процессора.'),
-    sub('ip-scan', 'IP Scan', 'Ищет устройства в сети.'),
-    sub('mac-server', 'MAC Server', 'Вход в роутер по MAC-адресу, даже если IP не настроен. Спасает, если после неудачной правки по IP уже не войти.'),
+    win('ip-scan', 'IP Scan'),
+    win('mac-server', 'MAC Server'),
     sub('netwatch', 'Netwatch', 'Следит за адресом и запускает скрипт, если он пропал. Так включают резервный интернет.'),
     sub('packet-sniffer', 'Packet Sniffer', 'Записывает сами пакеты, чтобы потом рассмотреть их в Wireshark.'),
-    sub('ping', 'Ping', 'Проверка связи от имени самого роутера.'),
+    win('ping', 'Ping'),
     sub('ping-speed', 'Ping Speed', 'Грубо оценивает скорость по ping.'),
     sub('profile', 'Profile', 'Чем занят процессор роутера.'),
     sub('romon', 'RoMON', 'Вход на соседние MikroTik через один, даже если у них нет IP.'),
     sub('sms', 'SMS', 'Сообщения через модем.'),
     sub('telnet', 'Telnet', 'Вход с роутера на другое устройство.'),
-    sub('torch', 'Torch', 'Показывает, какой трафик идёт через интерфейс прямо сейчас.'),
-    sub('traceroute', 'Traceroute', 'Через какие узлы идёт пакет.'),
+    win('torch', 'Torch'),
+    win('traceroute', 'Traceroute'),
     sub('traffic-generator', 'Traffic Generator', 'Создаёт нагрузку для испытаний.'),
     sub('traffic-monitor', 'Traffic Monitor', 'Запускает скрипт, когда трафика стало больше или меньше порога.'),
   ],
 }
 
 const dot1x = stub('dot1x', 'Dot1X', 'dot1x', 'Проверка логина прямо на порту: без пароля кабель не работает.')
-const bottom = (v7: boolean): MenuItem[] => [
-  stub('files', 'Files', 'files', 'Файлы на роутере. Сюда кладут резервную копию настроек кнопкой Backup.'),
-  stub('log', 'Log', 'log', 'Журнал событий. Первое место, куда смотрят, если что-то сломалось.'),
-  stub('radius', v7 ? 'RADIUS' : 'Radius', 'radius', 'Проверка логинов на внешнем сервере.'),
-  tools,
-  stub('terminal', 'New Terminal', 'terminal', 'Консоль. В этом тренажёре она выключена нарочно: всё делаем мышкой.'),
-  !v7 && dot1x,
-  stub('partition', 'Partition', 'partition', 'Две копии системы на одном роутере, чтобы было куда откатиться.'),
-  stub('supout', 'Make Supout.rif', 'supout', 'Файл для поддержки MikroTik со всеми сведениями о роутере.'),
-  stub('manual', 'Manual', 'manual', 'Открывает руководство MikroTik в браузере.'),
-  stub('new-winbox', 'New WinBox', 'newwinbox', 'Ещё одно окно WinBox, например для второго роутера.'),
-  stub('exit', 'Exit', 'exit', 'Закрывает WinBox. Настройки уже сохранены: в RouterOS всё применяется сразу.'),
-].filter((item) => item !== false)
+const bottom = (v7: boolean): MenuItem[] => {
+  const items: (MenuItem | false)[] = [
+    { id: 'files', label: 'Files', icon: 'files', opens: { window: 'files' } },
+    { id: 'log', label: 'Log', icon: 'log', opens: { window: 'log' } },
+    stub('radius', v7 ? 'RADIUS' : 'Radius', 'radius', 'Проверка логинов на внешнем сервере.'),
+    tools,
+    stub('terminal', 'New Terminal', 'terminal', 'Консоль. В этом тренажёре она выключена нарочно: всё делаем мышкой.'),
+    !v7 && dot1x,
+    stub('partition', 'Partition', 'partition', 'Две копии системы на одном роутере, чтобы было куда откатиться.'),
+    stub('supout', 'Make Supout.rif', 'supout', 'Файл для поддержки MikroTik со всеми сведениями о роутере.'),
+    stub('manual', 'Manual', 'manual', 'Открывает руководство MikroTik в браузере.'),
+    stub('new-winbox', 'New WinBox', 'newwinbox', 'Ещё одно окно WinBox, например для второго роутера.'),
+    stub('exit', 'Exit', 'exit', 'Закрывает WinBox. Настройки уже сохранены: в RouterOS всё применяется сразу.'),
+  ]
+  return items.filter((item) => item !== false)
+}
 
 const quickSet = stub('quick-set', 'Quick Set', 'quickset', 'Мастер на одну страницу: режим, Wi-Fi, интернет. Годится для первого запуска, но после ручной настройки его лучше не трогать: он может переписать твои правила.')
-const ppp = stub('ppp', 'PPP', 'ppp', 'Подключения с логином и паролем: PPPoE от провайдера, VPN L2TP, SSTP, PPTP.')
+const ppp: MenuItem = { id: 'ppp', label: 'PPP', icon: 'ppp', opens: { window: 'ppp' } }
 const mpls: MenuItem = { id: 'mpls', label: 'MPLS', icon: 'mpls', children: [sub('mpls', 'MPLS', 'Технология сетей провайдеров. Дома и в офисе не нужна.')] }
 const IPV6_ITEMS: MenuItem[] = [
   sub('addresses', 'Addresses', 'Адреса нового поколения. Логика та же, что у IP > Addresses.'),
@@ -166,7 +171,7 @@ const interfaces: MenuItem = { id: 'interfaces', label: 'Interfaces', icon: 'int
 const bridge: MenuItem = { id: 'bridge', label: 'Bridge', icon: 'bridge', opens: { window: 'bridge' } }
 const mesh = stub('mesh', 'Mesh', 'mesh', 'Беспроводная сеть из нескольких роутеров по протоколу HWMP+.')
 const switchItem = stub('switch', 'Switch', 'switch', 'Настройки микросхемы свитча. VLAN на домашних моделях удобнее делать в Bridge.')
-const queues = stub('queues', 'Queues', 'queues', 'Ограничение скорости: на устройство, на сеть, по приоритету.')
+const queues: MenuItem = { id: 'queues', label: 'Queues', icon: 'queues', opens: { window: 'queues' } }
 
 export const MENU: Record<RosVersion, MenuItem[]> = {
   v6: [
@@ -190,7 +195,7 @@ export const MENU: Record<RosVersion, MenuItem[]> = {
     quickSet,
     { id: 'wifi', label: 'WiFi', icon: 'wireless', opens: { window: 'wifi' }, diff: 'В v6 на этом месте были два пункта: Wireless и CAPsMAN. Управление точками доступа теперь тоже внутри WiFi.' },
     interfaces,
-    stub('wireguard', 'WireGuard', 'wireguard', 'Современный быстрый VPN. Настраивается ключами, без сертификатов.', 'В v6 этого пункта не было.'),
+    { id: 'wireguard', label: 'WireGuard', icon: 'wireguard', opens: { window: 'wireguard' }, diff: 'В v6 этого пункта не было.' },
     bridge,
     ppp,
     switchItem,

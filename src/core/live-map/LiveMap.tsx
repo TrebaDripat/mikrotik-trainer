@@ -7,7 +7,7 @@ import { AddressChip } from '@/shared/ui'
 import { cx } from '@/shared/cx'
 import { QUESTS, questInfo } from '@/shared/quests'
 import { useApp } from '@/store'
-import { linkNet, nodeFailures, nodeStates, type LinkNet, type NodeState } from './health'
+import { linkNet, nodeStates, nodeTrouble, probesOf, type LinkNet, type NodeState } from './health'
 import { LINKS, MAP_HEIGHT, mapNode, NODES, PROBE_TITLE, stopSpot, type MapNode } from './scheme'
 import { FLY_MS, usePacketRun, type Frame } from './usePacketRun'
 
@@ -114,8 +114,15 @@ function PacketChip({ frame, last }: { frame: Frame | null; last: ProbeResult })
   )
 }
 
-function ResultLine({ result, lead }: { result: ProbeResult; lead?: string }) {
+/** Идёт заявка: схема показывает, где обрыв, а причину ученик ищет сам. */
+const whereOnly = ({ stoppedAt, hops }: ProbeResult) => {
+  const at = mapNode(stoppedAt ?? hops.at(-1)?.node ?? 'router').label.toLowerCase()
+  return stoppedAt ? `Пакет остановился здесь: ${at}. Почему, ищи в окнах WinBox.` : `Пакет прошёл туда, куда не должен: ${at}. Почему, ищи в окнах WinBox.`
+}
+
+function ResultLine({ result, lead, mystery }: { result: ProbeResult; lead?: string; mystery: boolean }) {
   const { icon: Icon, color } = outcomeOf(result)
+  const hidden = mystery && !result.ok
   return (
     <>
       <p className="flex gap-2">
@@ -124,10 +131,10 @@ function ResultLine({ result, lead }: { result: ProbeResult; lead?: string }) {
         </span>
         <span>
           {lead && <strong className="font-semibold">{lead} </strong>}
-          <WithAddresses text={result.summary} />
+          <WithAddresses text={hidden ? whereOnly(result) : result.summary} />
         </span>
       </p>
-      {result.fix && (
+      {result.fix && !hidden && (
         <p className="flex gap-2 text-ink-2">
           <Wrench aria-hidden className="mt-0.5 mr-px ml-px size-4 shrink-0" />
           <span>
@@ -149,6 +156,8 @@ export function LiveMap({ className }: { className?: string }) {
   const version = useApp((state) => state.version)
   const past = useApp((state) => state.past)
   const seq = useApp((state) => state.lastCompleted?.seq ?? 0)
+  const ticket = useApp((state) => state.activeTicket)
+  const mystery = ticket !== null
   const { run, frame, start } = usePacketRun()
 
   // Квест, пройденный до появления схемы, заново не показываем. После сброса прогресса счёт начинается с нуля.
@@ -160,7 +169,9 @@ export function LiveMap({ className }: { className?: string }) {
     if (done) start(questInfo(done.id).node, questInfo(done.id).probes)
   }, [seq, start])
 
-  const states = nodeStates(config, version, past)
+  // В заявке «вчера работало» - это роутер до поломки: в истории правок его нет, чтобы Undo не чинил сам.
+  const history = ticket ? [ticket.before, ...past] : past
+  const states = nodeStates(config, version, history)
   const lookOf = (id: MapNodeId): NodeLook => (frame && run?.node === id ? 'checking' : states[id])
 
   const shown = frame?.result ?? run?.results.at(-1) ?? null
@@ -170,8 +181,9 @@ export function LiveMap({ className }: { className?: string }) {
   const lit = LINKS.filter(({ to }) => path.slice(0, reached).some((node, index, part) => index > 0 && (node === to || part[index - 1] === to)))
   const here = frame && !frame.moving ? path[frame.hop] : null
 
-  const broken = QUESTS.map((quest) => quest.node).filter((id) => states[id] === 'broken')
-  const brokenResult = broken[0] ? nodeFailures(config, version)[broken[0]] : null
+  // По порядку квестов: первой называем причину, а не следствие.
+  const broken = [...new Set(QUESTS.map((quest) => quest.node))].filter((id) => states[id] === 'broken')
+  const brokenResult = broken[0] ? nodeTrouble(mapNode(broken[0]), config, version, history) : null
   const allGood = NODES.every((node) => states[node.id] === 'ok')
 
   return (
@@ -196,7 +208,7 @@ export function LiveMap({ className }: { className?: string }) {
           })}
         </svg>
         {NODES.map((node) => (
-          <NodeButton key={node.id} node={node} look={lookOf(node.id)} reached={here === node.id} onCheck={() => start(node.id, node.probes)} />
+          <NodeButton key={node.id} node={node} look={lookOf(node.id)} reached={here === node.id} onCheck={() => start(node.id, probesOf(node, config, version))} />
         ))}
         {run && shown && <PacketChip key={run.id} frame={frame} last={shown} />}
       </div>
@@ -206,14 +218,14 @@ export function LiveMap({ className }: { className?: string }) {
           <>
             <p className="text-ink-2">Проверяю: {PROBE_TITLE[frame.result.id]}</p>
             <p>
-              <WithAddresses text={frame.result.hops[frame.moving ? frame.hop - 1 : frame.hop]?.note ?? ''} />
+              <WithAddresses text={mystery && !frame.result.ok && !frame.moving && frame.hop === frame.result.hops.length - 1 ? 'Дальше пакет не прошёл.' : (frame.result.hops[frame.moving ? frame.hop - 1 : frame.hop]?.note ?? '')} />
             </p>
           </>
         )}
         {!run && !brokenResult && <p className="text-ink-2">{allGood ? 'Вся сеть работает. Щёлкни по узлу, чтобы пустить пакет ещё раз.' : 'Щёлкни по узлу: пакет пробежит его путь и покажет, где обрыв.'}</p>}
         <div role="status" aria-live="polite" className="space-y-1">
-          {!frame && run?.results.map((result) => <ResultLine key={result.id} result={result} />)}
-          {!run && brokenResult && <ResultLine result={brokenResult} lead={`Сломалось: ${broken.map((id) => mapNode(id).label.toLowerCase()).join(', ')}.`} />}
+          {!frame && run?.results.map((result) => <ResultLine key={result.id} result={result} mystery={mystery} />)}
+          {!run && brokenResult && <ResultLine result={brokenResult} mystery={mystery} lead={`Сломалось: ${broken.map((id) => mapNode(id).label.toLowerCase()).join(', ')}.`} />}
         </div>
       </div>
     </section>

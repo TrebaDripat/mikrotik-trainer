@@ -481,7 +481,7 @@ export function ifaceFlags(config: RouterConfig, runtime: RouterRuntime, iface: 
   const running =
     iface.kind === 'ether'
       ? iface.linkUp
-      : iface.kind === 'bridge'
+      : iface.kind === 'bridge' || iface.kind === 'wireguard'
         ? true
         : iface.kind === 'vlan'
           ? parent !== undefined && !parent.disabled && (parent.kind !== 'ether' || parent.linkUp)

@@ -18,7 +18,7 @@ describe.each(VERSIONS)('роутер тренажёра, %s', (version) => {
     expect(passed(createInitialConfig(), version)).toEqual(['wan-link', 'lan-to-wan'])
   })
 
-  const turnsOn: Record<QuestId, CheckId[]> = {
+  const turnsOn: Partial<Record<QuestId, CheckId[]>> = {
     base: ['router-online', 'wan-address', 'default-route', 'dns', 'white-address', 'laptop-port', 'port-in-bridge', 'lan-address', 'laptop-vlan'],
     dhcp: ['dhcp-network', 'camera-lease', 'lan-dhcp', 'pool', 'laptop-lease'],
     nat: ['masquerade'],

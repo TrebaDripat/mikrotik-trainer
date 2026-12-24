@@ -37,6 +37,33 @@ export const PLAN = {
   guestGateway: '192.168.20.1',
   guestNetwork: '192.168.20.0/24',
   guestPool: '192.168.20.2-192.168.20.254',
+
+  /** Свой пользователь вместо admin. */
+  adminName: 'netadmin',
+  adminPassword: 'Rack-Lamp-7-Blue',
+  /** Список интерфейсов, с которых роутер пускает к себе. */
+  lanList: 'LAN',
+
+  guestQueue: 'guests',
+  guestSpeed: '10M',
+
+  /** Туннель: своя маленькая сеть, не пересекается ни с офисом, ни с гостями. */
+  vpnAddress: '10.8.0.1/24',
+  vpnGateway: '10.8.0.1',
+  vpnNetwork: '10.8.0.0/24',
+  vpnClient: '10.8.0.2',
+  wireguardName: 'wireguard1',
+  wireguardPort: '13231',
+  /** Открытые ключи учебные: настоящие создаёт сам роутер и приложение на ноутбуке сотрудника. */
+  routerPublicKey: 'uP3Rk8vZ1mQxT6nB0cYwL5sHdJ2fGaE9oViN4tKzXgM=',
+  workerPublicKey: 'hN7cXq2LbV9rYwZ4tKmP0sJdG6fEaU1oTiB8nRvMzQk=',
+  vpnUser: 'marina',
+  vpnPassword: 'Tunnel-To-Work-42',
+  ipsecSecret: 'Office-Door-Key-2026',
+
+  backupName: 'office-copy',
+  backupPassword: 'Copy-Lock-2026',
+  ntpServer: 'pool.ntp.org',
 } as const
 
 export const MAC = {

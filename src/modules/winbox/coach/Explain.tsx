@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { runtimeOf } from '@/core/router/runtime'
+import { cx } from '@/shared/cx'
 import { Panel } from '@/shared/ui'
 import { useApp } from '@/store'
 import type { WbWindow } from '@/store/winbox'
@@ -39,23 +40,15 @@ function Diff({ text }: { text: string }) {
 /** Верхнее окно макета: на него ученик сейчас смотрит. */
 export const useTopWindow = () => useApp((s) => s.windows.reduce<WbWindow | null>((best, w) => (best && best.z > w.z ? best : w), null))
 
-/** Что это за окно: про верхнее окно макета, а если всё закрыто - приглашение. */
-export function WindowInfo() {
+/** Что это за окно: про верхнее окно макета. */
+export function WindowInfo({ className }: { className?: string }) {
   const config = useApp((s) => s.config)
   const version = useApp((s) => s.version)
   const top = useTopWindow()
-  if (!top) {
-    return (
-      <Panel className="space-y-2 p-4">
-        <h2 className="text-xl leading-tight font-semibold">Настрой роутер сам</h2>
-        <p className="text-[15px]">Шесть квестов, от пустого роутера до гостевого Wi-Fi: подсвечу, куда нажимать, и объясню зачем. Можно и без них, сломать здесь нечего.</p>
-        <FocusInfo />
-      </Panel>
-    )
-  }
+  if (!top) return null
   const { title, about, diffs, winbox4 } = describe(top, { config, version, runtime: runtimeOf(config, version) })
   return (
-    <Panel className="space-y-2 p-4">
+    <Panel className={cx('space-y-2 p-4', className)}>
       <h2 className="text-sm text-ink-2">
         Что это за окно <span className="block text-xl leading-tight font-semibold text-ink">{title}</span>
       </h2>

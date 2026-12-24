@@ -34,14 +34,16 @@ interface VlanSceneProps {
 
 export function VlanScene({ stand, flights, index, from, to, hot, hint, onHot, onPort, onTrunk }: VlanSceneProps) {
   const [ref, size] = useSize<HTMLDivElement>({ width: 1200, height: SCENE.height })
-  const width = size?.width ?? 0
+  // Узкой рамке сцену уменьшаем целиком: обрезанный свитч хуже, чем чуть меньшие буквы. Мельче 0,82 уже не прочитать, дальше прокрутка.
+  const scale = Math.min(1, Math.max(0.82, (size?.width ?? SCENE.minWidth) / SCENE.minWidth))
+  const width = Math.max(SCENE.minWidth, (size?.width ?? 0) / scale)
   const calm = useReducedMotion()
   const isHot = (side: Side, port: string) => hot?.side === side && hot.ports.includes(port)
   return (
     <div className="overflow-x-auto rounded-xl border border-line bg-paper px-4 py-3" role="group" aria-label="Схема: два свитча и один кабель">
-      <div ref={ref} className="relative" style={{ height: SCENE.height, minWidth: SCENE.minWidth }}>
+      <div ref={ref} style={{ height: SCENE.height * scale }}>
         {size && (
-          <>
+          <div className="relative origin-top-left" style={{ width, height: SCENE.height, transform: scale === 1 ? undefined : `scale(${scale})` }}>
             <svg aria-hidden className="absolute inset-0 size-full">
               {STAND_HOSTS.map((host) => (
                 <line key={host.id} x1={hostX(host.side, width)} x2={portX(host.side, width)} y1={rowY(host.id)} y2={rowY(host.id)} className="stroke-steel" strokeWidth={6} />
@@ -125,7 +127,7 @@ export function VlanScene({ stand, flights, index, from, to, hot, hint, onHot, o
                 </motion.div>
               )
             })}
-          </>
+          </div>
         )}
       </div>
     </div>
@@ -137,11 +139,12 @@ function Trunk({ width, stand, onTrunk }: { width: number; stand: Stand; onTrunk
   const place = tube(width)
   return (
     <>
-      <fieldset className="absolute text-center" style={{ left: place.left, width: place.width, top: place.top - 80 }}>
+      {/* Прижато к кабелю снизу: если галочки не встали в ряд, подпись растёт вверх, а не прячется под кабелем. */}
+      <fieldset className="absolute text-center" style={{ left: place.left, width: place.width, bottom: SCENE.height - place.top + 4 }}>
         <legend className="mx-auto text-[15px] font-semibold">Кабель пропускает</legend>
-        <div className="flex flex-wrap justify-center gap-x-4">
+        <div className="flex flex-wrap justify-center gap-x-3">
           {VLANS.map((vlan) => (
-            <label key={vlan} className="flex min-h-9 cursor-pointer items-center gap-2 text-[15px]">
+            <label key={vlan} className="flex min-h-8 cursor-pointer items-center gap-1.5 text-[15px]">
               <input type="checkbox" checked={stand.trunk[vlan]} onChange={() => onTrunk(vlan)} className={cx('size-5', vlan === 10 ? 'accent-office' : 'accent-guest')} />
               <span className={cx('font-semibold', vlan === 10 ? 'text-office' : 'text-guest')}>VLAN {vlan}</span>
               <span className="max-xl:hidden">{VLAN_NAMES[vlan]}</span>

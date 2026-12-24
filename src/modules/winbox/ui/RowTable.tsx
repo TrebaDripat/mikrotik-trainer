@@ -10,7 +10,7 @@ import { useRowDrag } from './useRowDrag'
 
 const HEAD = 'sticky top-0 z-[1] h-5 truncate border-r border-b border-r-[#c9c9c9] border-b-[#a8a8a8] bg-[#f4f4f4] px-1 text-left font-normal'
 const CELL = 'h-5 truncate border-r border-b border-dotted border-[#c4c4c4] px-1'
-const FLAGS_WIDTH = 34
+const FLAGS_WIDTH = 44
 
 interface RowTableProps {
   /** win:firewall/nat */

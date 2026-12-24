@@ -9,7 +9,7 @@ import { WINDOWS } from '../config/registry'
 import { dialogDef, findMenuItem, inVersion, questDef, visibleTabs, windowDef, wizardDef } from './lookup'
 import { questProgress, stepTitle } from './progress'
 import { parseTarget, type Target } from './targets'
-import type { ButtonRun, Ctx, ListDef, Outcome, Snapshot, WizardDef, WizardPage } from './types'
+import type { ButtonRun, Ctx, ListDef, Outcome, Snapshot, ToolRunState, WizardDef, WizardPage } from './types'
 
 /**
  * Поведение WinBox. Интерфейс только рисует состояние и зовёт эти функции с адресом элемента,
@@ -45,10 +45,13 @@ const patchWindow = (key: string, patch: Partial<WbWindow>) => app().setWindows(
 const windowByKey = (key: string) => app().windows.find((w) => w.key === key)
 
 export function openWindow(windowId: string, tabId?: string) {
-  const tabs = visibleTabs(windowDef(windowId), app().version)
+  const def = windowDef(windowId)
+  const tabs = visibleTabs(def, app().version)
   const known = windowByKey(`window:${windowId}`)
   const tab = tabs.find((item) => item.id === (tabId ?? known?.tab)) ?? tabs[0]
-  putWindow({ key: `window:${windowId}`, kind: 'window', defId: windowId, tab: tab?.id ?? '', selected: known?.tab === tab?.id ? (known?.selected ?? null) : null })
+  // Открытый инструмент помнит, что в него вписали, и не останавливается.
+  const draft = known?.draft ?? def.tool?.create(currentCtx()) ?? {}
+  putWindow({ key: `window:${windowId}`, kind: 'window', defId: windowId, tab: tab?.id ?? '', selected: known?.tab === tab?.id ? (known?.selected ?? null) : null, draft })
 }
 
 export function openDialog(dialogId: string, options: { itemId?: string; arg?: string } = {}) {
@@ -158,9 +161,9 @@ function refusal(list: ListDef, rowId: string, operation: 'remove' | 'disable'):
 }
 
 /** Что нельзя удалить из списка (например, профиль, который занят), нельзя и кнопкой Remove в диалоге: запрет описан один раз, в списке. */
-function removalError(collection: CollectionKey, itemId: string): string | null {
+function removalError(collection: CollectionKey, itemId: string, operation: 'remove' | 'disable' = 'remove'): string | null {
   const lists = WINDOWS.flatMap((def) => def.tabs.flatMap((tab) => (tab.list?.collection === collection ? [tab.list] : [])))
-  return lists.map((list) => refusal(list, itemId, 'remove')).find((error) => error !== null) ?? null
+  return lists.map((list) => refusal(list, itemId, operation)).find((error) => error !== null) ?? null
 }
 
 /**
@@ -177,8 +180,8 @@ function clickList(t: Extract<Target, { type: 'list' }>) {
   const key = `window:${t.windowId}`
   const list = listOf(t.windowId, t.tabId)
   const selected = windowByKey(key)?.selected ?? null
-  if (!list) return
   if (t.part === 'row') return patchWindow(key, { selected: t.id })
+  if (!list) return
   if (t.part === 'add') {
     const choice = list.add && 'menu' in list.add ? list.add.menu.find((item) => item.id === t.id) : undefined
     state.setOpenAddMenu(null)
@@ -251,10 +254,12 @@ export function dragRow(target: string, beforeRowId: string | null) {
 /** Записать значение поля: string, boolean или string[] - по виду поля. */
 export function setField(target: string, value: unknown) {
   const t = parseTarget(target)
-  if (t.type !== 'dialog' && t.type !== 'wizard') return
-  const w = windowByKey(`${t.type}:${t.defId}`)
+  if (t.type !== 'dialog' && t.type !== 'wizard' && t.type !== 'tool') return
+  const w = windowByKey(`${t.type === 'tool' ? 'window' : t.type}:${t.defId}`)
   if (!w) return
-  patchWindow(w.key, { draft: { ...w.draft, [t.id]: value }, touched: [...new Set([...w.touched, t.id])] })
+  // Поменяли поле у запущенного инструмента: старые строки были про другое, поэтому останавливаем.
+  const halt = t.type === 'tool' ? { running: false } : {}
+  patchWindow(w.key, { draft: { ...w.draft, ...halt, [t.id]: value }, touched: [...new Set([...w.touched, t.id])] })
   settleQuest()
 }
 
@@ -319,6 +324,8 @@ function clickDialogButton(defId: string, id: string) {
   if (id === 'copy') return patchWindow(w.key, { itemId: null, touched: [] })
   if (id === 'disable') {
     const disabled = !w.draft.disabled
+    const refused = disabled && w.itemId !== null ? removalError(collection, w.itemId, 'disable') : null
+    if (refused) return state.setMessage({ kind: 'error', text: refused })
     return w.itemId === null ? patchWindow(w.key, { draft: { ...w.draft, disabled } }) : patchItem(collection, w.itemId, { disabled })
   }
   if (w.itemId === null) return
@@ -356,6 +363,25 @@ function clickWizardButton(defId: string, id: string) {
   patchWindow(w.key, { tab: 'done' })
 }
 
+// ---------- инструменты ----------
+
+export const stopTool = (defId: string) => {
+  const w = windowByKey(`window:${defId}`)
+  if (w?.draft.running) patchWindow(w.key, { draft: { ...w.draft, running: false } })
+}
+
+function clickTool(defId: string, id: string) {
+  const w = windowByKey(`window:${defId}`)
+  const tool = windowDef(defId).tool
+  if (!w || !tool) return
+  if (id === 'close') return closeWindow(w.key)
+  if (id === 'stop') return stopTool(defId)
+  if (id !== 'start') return
+  const refused = tool.refuse?.(w.draft, currentCtx())
+  if (refused) return app().setMessage(refused)
+  patchWindow(w.key, { selected: null, draft: { ...w.draft, running: true, run: ((w.draft as ToolRunState).run ?? 0) + 1 } })
+}
+
 // ---------- единая точка для щелчка ----------
 
 export function clickTarget(target: string) {
@@ -370,6 +396,7 @@ export function clickTarget(target: string) {
   else if (t.type === 'close') closeWindow(`${t.host}:${t.defId}`)
   else if (t.type === 'window-tab') patchWindow(`window:${t.windowId}`, { tab: t.tabId, selected: null })
   else if (t.type === 'list') clickList(t)
+  else if (t.type === 'tool') clickTool(t.defId, t.id)
   else if (t.part === 'tab') patchWindow(`${t.type}:${t.defId}`, { tab: t.id })
   else if (t.part === 'btn') {
     if (t.type === 'dialog') clickDialogButton(t.defId, t.id)

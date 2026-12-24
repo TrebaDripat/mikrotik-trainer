@@ -29,7 +29,23 @@ export const filterRuleDialog = defineDialog<FilterDraft>({
         { kind: 'checks', key: 'connectionNatState', label: 'Connection NAT State', optional: true, negate: true, options: NAT_STATES, hint: 'Подменяли ли у соединения адрес. dstnat — оно пришло через проброс порта, srcnat — уходит наружу через masquerade.' },
       ],
     },
-    { id: 'advanced', label: 'Advanced', stub: 'Списки адресов, метки, размер пакета. Для домашних задач не нужно.' },
+    {
+      id: 'advanced',
+      label: 'Advanced',
+      fields: [
+        { kind: 'closed', key: 'srcAddressList', label: 'Src. Address List', hint: 'Отправитель из списка на вкладке Address Lists. Удобно, когда адресов десяток, а правило нужно одно.' },
+        { kind: 'closed', key: 'dstAddressList', label: 'Dst. Address List', hint: 'То же для получателя: список адресов вместо одного.' },
+        {
+          kind: 'select',
+          key: 'ipsecPolicy',
+          label: 'IPsec Policy',
+          optional: true,
+          options: () => plain('in ipsec', 'in none', 'out ipsec', 'out none'),
+          hint: 'Ехал ли пакет внутри шифрования IPsec. in ipsec — пришёл зашифрованным, in none — пришёл открытым. На живом роутере это два списка рядом: направление и ipsec или none.',
+        },
+        { kind: 'closed', key: 'packetSize', label: 'Packet Size', hint: 'Правило только для пакетов такого размера. Нужно редко.' },
+      ],
+    },
     { id: 'extra', label: 'Extra', stub: 'Ограничения по времени и количеству. Пригодится, когда базовые правила уже понятны.' },
     {
       id: 'action',
@@ -63,7 +79,8 @@ export const filterRuleDialog = defineDialog<FilterDraft>({
   },
   validate: (draft, _ctx, itemId) => matcherError(draft, itemId === null ? 'add New Firewall Rule' : 'change Firewall Rule <>'),
   save: (draft, ctx, itemId) => {
-    const rule = cleanMatcher(draft)
+    // Открыли IPsec Policy и закрыли обратно: такого условия в правиле нет.
+    const rule = { ...cleanMatcher(draft), ipsecPolicy: draft.ipsecPolicy || undefined }
     if (itemId !== null) return { config: updateItem(ctx.config, 'filter', itemId, rule), itemId }
     const id = nextId(ctx.config, 'filter')
     return { config: addItem(ctx.config, 'filter', { ...rule, id }), itemId: id }

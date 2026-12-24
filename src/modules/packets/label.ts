@@ -29,6 +29,7 @@ const IP_OWNER: Record<string, Owner> = {
   [PLAN.ispDns]: OWNER.dns,
   [PLAN.siteAddress]: OWNER.site,
   [PLAN.outsideAddress]: OWNER.phone,
+  [PLAN.vpnClient]: OWNER.phone,
 }
 
 const MAC_OWNER: Record<string, Owner> = {
@@ -51,6 +52,7 @@ const ABOUT_IP: Record<string, string> = {
   [PLAN.ispDns]: 'Сервер имён',
   [PLAN.siteAddress]: `Сайт ${PLAN.siteName}`,
   [PLAN.outsideAddress]: 'Телефон вне дома',
+  [PLAN.vpnClient]: 'Телефон внутри туннеля',
 }
 
 const ABOUT_MAC: Record<string, string> = {
@@ -71,6 +73,9 @@ const ABOUT_PORT: Record<number, string> = {
   80: 'Веб-страница камеры',
   443: 'Вход на сайт, HTTPS',
   8080: 'Дверь, открытая снаружи',
+  8291: 'Вход WinBox в сам роутер',
+  13231: 'Здесь роутер ждёт WireGuard',
+  51820: 'Свой конец туннеля у телефона',
 }
 
 const isMac = (mac: string) => mac !== UNKNOWN_MAC && mac !== FOREIGN_MAC

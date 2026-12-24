@@ -14,7 +14,7 @@ beforeEach(() => {
   localStorage.clear()
   location.hash = '#/cheatsheet'
   useApp.setState(useApp.getInitialState(), true)
-  useCheatsheet.setState(useCheatsheet.getInitialState(), true)
+  useCheatsheet.setState({ ...useCheatsheet.getInitialState(), section: 'moves' }, true)
 })
 
 describe('куда переехали кнопки', () => {

@@ -3,6 +3,7 @@ import type { FilterRule, RosVersion, RouterConfig } from '@/core/router/types'
 import { inCidr } from '@/shared/net/ip'
 import { HOSTS, HOST_IDS, PLAN, type HostId } from '@/shared/net/plan'
 import { ruleName, whyNotFired } from './explain'
+import { EXTRA_PROBES } from './extra'
 import { addressTrouble, gatewayTrouble, openWifiTrouble, WHO } from './hosts'
 import { answerLost, answerTo, askName, blockedBy, deviceToInternet, PING, routerToInternet, SITE, step, WAN, wanTrouble, wayOut, type Leg } from './path'
 import { applyDstNat, applySrcNat, misses, portHit, runFilter, type AnyRule, type Packet } from './rules'
@@ -26,6 +27,10 @@ const PROBES: Record<ProbeId, (world: World) => ProbeResult> = {
   'phone-internet': (world) => report('phone-internet', openSite(world, 'phone'), `Телефон по Wi-Fi открывает ${PLAN.siteName}: запрос дошёл, ответ вернулся.`),
   'guest-internet': (world) => report('guest-internet', openSite(world, 'guest'), `Гость открывает ${PLAN.siteName} по гостевому Wi-Fi.`),
   'guest-isolation': guestIsolation,
+  'router-closed': EXTRA_PROBES['router-closed'].run,
+  'guest-speed': EXTRA_PROBES['guest-speed'].run,
+  'vpn-camera': EXTRA_PROBES['vpn-camera'].run,
+  'router-care': EXTRA_PROBES['router-care'].run,
 }
 
 function report(id: ProbeId, { hops, trouble }: Leg, success: string): ProbeResult {
@@ -165,10 +170,8 @@ function guestIsolation(world: World): ProbeResult {
   const noGuest = getAddress(world, 'guest')
   if (noGuest.trouble) return report(id, noGuest, '')
   const homes = (['laptop', 'camera'] as const).filter((home) => addressTrouble(world, home) === null)
-  if (homes.length === 0) {
-    const nobody = { node: 'router', note: 'Домашние устройства без адресов.', summary: 'Проверить не на ком: ни у ноутбука, ни у камеры нет адреса.', fix: addressTrouble(world, 'laptop')?.fix ?? null } as const
-    return report(id, { hops: [step('guest', 'Гость ищет домашние устройства.')], trouble: nobody }, '')
-  }
+  // Дома никого нет на связи: достать гость никого не может, и ругать за это изоляцию нельзя.
+  if (homes.length === 0) return report(id, { hops: [step('guest', 'Гость ищет домашние устройства и никого не находит.')], trouble: null }, 'Проверить изоляцию сейчас не на ком: у ноутбука и камеры нет адресов.')
 
   let stopped: FilterRule | null = null
   for (const home of homes) {
