@@ -3,7 +3,7 @@ import type { Item } from '@/core/router/types'
 import { misses, type AnyRule, type Chain, type Packet, type RuleField } from './rules'
 import { isBridged, type World } from './world'
 
-const PROTOCOL: Record<string, string> = { icmp: '1 (icmp)', tcp: '6 (tcp)', udp: '17 (udp)', gre: '47 (gre)' }
+const PROTOCOL: Record<string, string> = { icmp: '1 (icmp)', tcp: '6 (tcp)', udp: '17 (udp)', gre: '47 (gre)', 'ipsec-esp': '50 (ipsec-esp)' }
 
 /** Как правило видно в списке WinBox: номер из колонки # и комментарий. */
 export const ruleName = (rules: readonly Item[], rule: Item): string => `правило #${rules.indexOf(rule)}${rule.comment && ` «${rule.comment}»`}`
@@ -37,6 +37,8 @@ function describeMiss(world: World, rule: AnyRule, field: RuleField, chain: Chai
       return `Src. Address — ${bang}${rule.srcAddress}, а пакет идёт от ${packet.src}`
     case 'connectionState':
       return `Connection State не подходит: у этого пакета он ${packet.state}`
+    case 'ipsecPolicy':
+      return `IPsec Policy — ${('ipsecPolicy' in rule && rule.ipsecPolicy) || 'пусто'}, а этот пакет ${packet.ipsec ? 'пришёл внутри IPsec' : 'IPsec не защищён'}`
     case 'connectionNatState':
       return `Connection NAT State не подходит: у этого пакета ${packet.natState.join(', ') || 'подмены ещё не было'}`
   }

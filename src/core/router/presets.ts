@@ -2,6 +2,10 @@ import { MAC, PLAN } from '@/shared/net/plan'
 import { QUESTS, type QuestId } from '@/shared/quests'
 import { addItem, moveBefore, nextId, updateItem } from './edit'
 import { BRIDGE_MAC, createInitialConfig } from './initial'
+import { careStep } from './steps/care'
+import { queueStep } from './steps/queue'
+import { secureStep } from './steps/secure'
+import { vpnStep } from './steps/vpn'
 import type { BridgePort, FilterRule, NatRule, RosVersion, RouterConfig, RuleMatcher } from './types'
 
 /**
@@ -28,7 +32,12 @@ export const NEW_PORT: Omit<BridgePort, 'id' | 'ifaceId' | 'bridgeId'> = {
   comment: '',
 }
 
-const BRIDGE = 'bridge:1'
+export const BRIDGE = 'bridge:1'
+/** Интерфейс гостевой сети после квеста 6. */
+export const GUEST_VLAN = 'vlan:1'
+
+/** Что меняет в настройках один квест. */
+export type RouterStep = (config: RouterConfig, version: RosVersion) => RouterConfig
 
 export function natRule(config: RouterConfig, rule: Partial<NatRule>): NatRule {
   return { ...EMPTY_MATCHER, id: nextId(config, 'nat'), chain: 'srcnat', action: 'accept', toAddresses: '', toPorts: '', log: false, logPrefix: '', disabled: false, comment: '', ...rule }
@@ -75,7 +84,7 @@ export function addBaseFirewall(config: RouterConfig): RouterConfig {
 /** id последнего правила базовой защиты: разрешающие правила должны стоять выше него. */
 export const WAN_DROP_RULE = 'filter:7'
 
-const steps: Record<QuestId, (config: RouterConfig, version: RosVersion) => RouterConfig> = {
+const steps: Record<QuestId, RouterStep> = {
   base: (config, version) => {
     let next = updateItem(config, 'ifaces', 'ether1', { name: PLAN.wanName })
     next = addItem(next, 'ifaces', { id: BRIDGE, kind: 'bridge', name: PLAN.bridgeName, mac: BRIDGE_MAC, protocolMode: 'RSTP', vlanFiltering: false, pvid: 1, frameTypes: 'admit all', ingressFiltering: version === 'v7', disabled: false, comment: '' })
@@ -126,6 +135,10 @@ const steps: Record<QuestId, (config: RouterConfig, version: RosVersion) => Rout
     next = addItem(next, 'filter', filterRule(next, { chain: 'forward', inIfaceId: 'vlan:1', outIfaceId: BRIDGE, action: 'drop' }))
     return updateItem(next, 'ifaces', BRIDGE, { vlanFiltering: true })
   },
+  secure: secureStep,
+  queue: queueStep,
+  vpn: vpnStep,
+  care: careStep,
 }
 
 /** Роутер сразу после квеста, если перед ним выполнены все предыдущие. */

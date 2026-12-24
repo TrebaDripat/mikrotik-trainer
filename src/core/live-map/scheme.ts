@@ -1,4 +1,5 @@
 import { Cctv, Globe, Laptop, Router, Smartphone, UserRound, type LucideIcon } from 'lucide-react'
+import type { ExtraProbeId } from '@/core/sim/extra'
 import type { MapNodeId, ProbeId } from '@/core/sim/types'
 
 /** Рисунок сети: где стоит узел, чем он связан с роутером и какими пакетами его проверяют. */
@@ -12,17 +13,19 @@ export interface MapNode {
   /** От роутера лучи идут вниз, поэтому его подпись стоит сбоку. */
   labelSide: 'below' | 'right'
   probes: ProbeId[]
+  /** Проверки, которые добавляются, когда ученик дошёл до их темы. */
+  extra?: ExtraProbeId[]
 }
 
 export const MAP_HEIGHT = 150
 
 export const NODES: MapNode[] = [
   { id: 'internet', label: 'Интернет', icon: Globe, x: 13, y: 24, labelSide: 'below', probes: ['laptop-internet'] },
-  { id: 'router', label: 'Роутер', icon: Router, x: 50, y: 24, labelSide: 'right', probes: ['router-internet'] },
+  { id: 'router', label: 'Роутер', icon: Router, x: 50, y: 24, labelSide: 'right', probes: ['router-internet'], extra: ['router-closed', 'router-care'] },
   { id: 'laptop', label: 'Ноутбук', icon: Laptop, x: 13, y: 106, labelSide: 'below', probes: ['laptop-address'] },
-  { id: 'camera', label: 'Камера', icon: Cctv, x: 38, y: 106, labelSide: 'below', probes: ['camera-address', 'outside-camera'] },
+  { id: 'camera', label: 'Камера', icon: Cctv, x: 38, y: 106, labelSide: 'below', probes: ['camera-address', 'outside-camera'], extra: ['vpn-camera'] },
   { id: 'phone', label: 'Телефон', icon: Smartphone, x: 63, y: 106, labelSide: 'below', probes: ['phone-internet'] },
-  { id: 'guest', label: 'Гость', icon: UserRound, x: 88, y: 106, labelSide: 'below', probes: ['guest-internet', 'guest-isolation'] },
+  { id: 'guest', label: 'Гость', icon: UserRound, x: 88, y: 106, labelSide: 'below', probes: ['guest-internet', 'guest-isolation'], extra: ['guest-speed'] },
 ]
 
 export const mapNode = (id: MapNodeId): MapNode => NODES.find((node) => node.id === id) ?? NODES[0]!
@@ -51,6 +54,10 @@ export const PROBE_TITLE: Record<ProbeId, string> = {
   'phone-internet': 'телефон открывает сайт по Wi-Fi',
   'guest-internet': 'гость открывает сайт',
   'guest-isolation': 'гость пробует зайти на домашние устройства',
+  'router-closed': 'чужой стучится в сам роутер',
+  'guest-speed': 'гость качает большой файл',
+  'vpn-camera': 'сотрудник из дома открывает камеру через VPN',
+  'router-care': 'есть ли копия, верны ли часы, свежая ли система',
 }
 
 export interface Spot {

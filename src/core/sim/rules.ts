@@ -7,7 +7,7 @@ import { isBridged, type World } from './world'
 export interface Packet {
   src: string
   dst: string
-  protocol: 'tcp' | 'udp' | 'icmp'
+  protocol: 'tcp' | 'udp' | 'icmp' | 'ipsec-esp'
   srcPort: number
   dstPort: number
   /** Через что вошёл; пусто - пакет создал сам роутер. */
@@ -16,11 +16,13 @@ export interface Packet {
   outIfaceId: string
   state: ConnectionState
   natState: ('srcnat' | 'dstnat')[]
+  /** Приехал внутри IPsec, и роутер его уже расшифровал. */
+  ipsec?: boolean
 }
 
 export type Chain = 'input' | 'forward' | 'output' | 'srcnat' | 'dstnat'
 
-export type RuleField = 'chain' | 'inIfaceId' | 'outIfaceId' | 'protocol' | 'dstPort' | 'srcPort' | 'dstAddress' | 'srcAddress' | 'connectionState' | 'connectionNatState'
+export type RuleField = 'chain' | 'inIfaceId' | 'outIfaceId' | 'protocol' | 'dstPort' | 'srcPort' | 'dstAddress' | 'srcAddress' | 'connectionState' | 'connectionNatState' | 'ipsecPolicy'
 
 export type AnyRule = FilterRule | NatRule
 
@@ -51,6 +53,12 @@ function ifaceHit(world: World, wanted: string, actual: string): boolean | null 
   return wanted === actual
 }
 
+/** «in ipsec», «in none» ... Наружу внутри IPsec здесь ничего не уходит: туннели до других офисов в тренажёре не строят. */
+function ipsecHit(policy: string, packet: Packet): boolean {
+  const [direction, wanted] = policy.split(' ')
+  return (direction === 'in' && packet.ipsec === true) === (wanted === 'ipsec')
+}
+
 /** Какие поля правила не подошли пакету. Пустой список - правило подходит. Выключено ли оно, здесь не смотрим. */
 export function misses(rule: AnyRule, chain: Chain, packet: Packet, world: World): RuleField[] {
   const wrong: RuleField[] = rule.chain === chain ? [] : ['chain']
@@ -68,6 +76,7 @@ export function misses(rule: AnyRule, chain: Chain, packet: Packet, world: World
   if ('connectionState' in rule) {
     if (rule.connectionState.length > 0) check('connectionState', rule.connectionState.includes(packet.state))
     if (rule.connectionNatState.length > 0) check('connectionNatState', rule.connectionNatState.some((state) => packet.natState.includes(state)))
+    if (rule.ipsecPolicy) check('ipsecPolicy', ipsecHit(rule.ipsecPolicy, packet))
   }
   return wrong
 }

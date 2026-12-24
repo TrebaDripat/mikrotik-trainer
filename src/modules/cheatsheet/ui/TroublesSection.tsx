@@ -1,15 +1,13 @@
 import { AppWindow, Check, RotateCcw, X } from 'lucide-react'
 import type { RosVersion } from '@/core/router/types'
 import { cx } from '@/shared/cx'
-import { Button, Panel, Segmented, Tape } from '@/shared/ui'
+import { Button, MenuPath, Panel, Rich, Segmented, Tape } from '@/shared/ui'
 import { useApp } from '@/store'
 import { TROUBLES } from '../data/troubles'
 import type { TroubleId, TroubleStep } from '../data/types'
 import { askRouter, type CheckId } from '../logic/router-checks'
 import { patchCheatsheet, useCheatsheet } from '../store'
 import { openInTrainer, setTrainerVersion } from '../trainer'
-import { MenuPath } from './MenuPath'
-import { Rich } from './Rich'
 import { WbPicture, WbSample } from './WbPicture'
 
 const VERSIONS: { value: RosVersion; label: string }[] = [

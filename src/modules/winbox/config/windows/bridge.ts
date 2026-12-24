@@ -1,5 +1,5 @@
 import { ifaceById, ifaceName, isIfaceVisible } from '@/core/router/edit'
-import { ifaceFlags, type RuntimeBridgePort } from '@/core/router/runtime'
+import { effectiveWifi, ifaceFlags, type RuntimeBridgePort } from '@/core/router/runtime'
 import { HOST_IDS, HOSTS } from '@/shared/net/plan'
 import type { Ctx, Row, WindowDef } from '../../engine/types'
 import { IFACE_COLUMNS, ifaceIcon, ifaceRows, openIface } from './interfaces'
@@ -41,9 +41,9 @@ function portRow(port: RuntimeBridgePort, index: number, ctx: Ctx): Row {
   }
 }
 
-/** Кого мост видит на своих портах. Имена устройств WinBox здесь не пишет, только MAC. */
+/** Кого мост видит на своих портах: чужие устройства и собственные MAC роутера. Имён WinBox здесь не пишет. */
 function hostRows(ctx: Ctx): Row[] {
-  return HOST_IDS.flatMap((id) => {
+  const devices = HOST_IDS.flatMap((id) => {
     const { portId, vlan, problem } = ctx.runtime.hosts[id]
     const port = ctx.runtime.bridgePorts.find((item) => item.ifaceId === portId && !item.disabled)
     const bridge = port && ifaceById(ctx.config, port.bridgeId)
@@ -57,6 +57,16 @@ function hostRows(ctx: Ctx): Row[] {
       },
     ]
   })
+  const own = ctx.runtime.bridgePorts.flatMap((port): Row[] => {
+    const iface = ifaceById(ctx.config, port.ifaceId)
+    const bridge = ifaceById(ctx.config, port.bridgeId)
+    if (!iface || iface.disabled || port.disabled || bridge?.kind !== 'bridge' || bridge.disabled) return []
+    const live = ifaceFlags(ctx.config, ctx.runtime, iface).includes('R')
+    // В v7 номер VLAN точке доступа даёт профиль Datapath, а не PVID порта.
+    const tag = iface.kind === 'wifi' ? effectiveWifi(ctx.config, iface).datapath?.vlanId : null
+    return live ? [{ id: `local:${iface.id}`, flags: 'DL', icon: ifaceIcon(iface), cells: { mac: iface.mac, vid: bridge.vlanFiltering ? String(tag ?? port.pvid) : '', iface: iface.name, bridge: bridge.name } }] : []
+  })
+  return [...devices, ...own]
 }
 
 const names = (ids: string[], ctx: Ctx) => ids.map((id) => ifaceName(ctx.config, id)).join(', ')
@@ -140,6 +150,7 @@ export const bridgeWindow: WindowDef = {
     {
       id: 'hosts',
       label: 'Hosts',
+      stub: 'D — мост сам запомнил этот MAC, DL — MAC самого роутера. Знаешь MAC из Leases или ARP — здесь увидишь, в какой порт воткнуто устройство.',
       list: {
         columns: [
           { id: 'mac', label: 'MAC Address', width: 140 },

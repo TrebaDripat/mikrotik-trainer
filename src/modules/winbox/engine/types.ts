@@ -1,7 +1,7 @@
 import type { CollectionKey, RosVersion, RouterConfig } from '@/core/router/types'
 import type { RouterRuntime } from '@/core/router/runtime'
 import type { QuestId } from '@/shared/quests'
-import type { WbWindow } from '@/store/winbox'
+import type { WbMessage, WbWindow } from '@/store/winbox'
 
 /**
  * Язык описания WinBox. Окна, диалоги, мастера и квесты - это данные в папках config и quests,
@@ -96,6 +96,8 @@ export interface ListDef {
   refuse?: (rowId: string, operation: 'remove' | 'disable', ctx: Ctx) => string | null
   /** Такие записи не выключаются: галочки и крестика над списком нет. */
   alwaysOn?: boolean
+  /** Список постоянный: записи меняют, но не добавляют и не удаляют. Кнопки «-» нет. */
+  fixed?: boolean
   /** Правила firewall перетаскивают мышкой. */
   reorder?: boolean
   buttons?: ListButton[]
@@ -108,7 +110,7 @@ export interface TabDef {
   label: string
   versions?: RosVersion[]
   list?: ListDef
-  /** Вкладка есть, но в тренажёре пустая: что там лежит в жизни. */
+  /** Вкладка есть, но в тренажёре пустая: что там лежит в жизни. У вкладки со списком - подсказка, когда на неё навели. */
   stub?: string
   diff?: string
 }
@@ -117,7 +119,9 @@ export interface WindowDef {
   id: string
   title: string | ((ctx: Ctx) => string)
   size: { w: number; h: number }
+  /** У окна-инструмента вкладок нет: пустой список. */
   tabs: TabDef[]
+  tool?: ToolDef
   versions?: RosVersion[]
   /** Что это за окно, одной-двумя фразами. */
   about: string
@@ -128,6 +132,39 @@ export interface WindowDef {
   counterpartTabs?: Record<string, string>
   /** Где то же самое в WinBox 4. */
   winbox4?: string
+}
+
+// ---------- окна-инструменты: Ping, Torch ----------
+
+/**
+ * Сверху поля, справа Start и Stop, внизу таблица, строки которой появляются по одной.
+ * Описание говорит, что покажет роутер, а запускает, крутит и останавливает всё движок (engine/tool.ts и ui/ToolWindow.tsx).
+ */
+export interface ToolDef {
+  fields: FieldDef[]
+  /** Что стоит в полях, когда окно открыли. */
+  create: (ctx: Ctx) => Draft
+  /** Почему с такими полями не запустить; null - можно. */
+  refuse?: (draft: Draft, ctx: Ctx) => WbMessage | null
+  columns: ColumnDef[]
+  /** Пауза между строками, мс. */
+  pause: number
+  /** Что после последней строки: закончить, начать новый круг и дописывать (Ping) или обновлять те же строки (Torch). */
+  after: 'stop' | 'repeat' | 'refresh'
+  /** Все строки одного круга при таких полях и таком роутере. Круги считаем с нуля; пустой круг останавливает repeat. */
+  rows: (draft: Draft, ctx: Ctx, turn: number) => Row[]
+  /** Ячейки итога под таблицей; rows - то, что уже на экране. */
+  summary: (rows: Row[]) => string[]
+  /** Что сделать, пока не нажали Start. */
+  empty: string
+  /** Инструмент отработал, а показать нечего: что это значит. */
+  nothing: string
+}
+
+/** Поля окна-инструмента лежат в его draft, здесь же - идёт ли он и который это запуск. */
+export interface ToolRunState {
+  running?: boolean
+  run?: number
 }
 
 // ---------- диалоги ----------
@@ -257,6 +294,8 @@ export interface DialogDef<D = Draft> {
   /** Динамическую запись (флаг D) менять нельзя: вместо OK, Cancel, Apply остаётся OK. */
   locked?: (itemId: string, ctx: Ctx) => boolean
   buttons?: DialogButton<D>[]
+  /** Чем это окно отличается от обычного OK, Cancel, Apply: другая подпись (Yes, No) или false, если кнопки нет. */
+  standard?: Partial<Record<'ok' | 'cancel' | 'apply', string | false>>
   /** Ячейки строки состояния внизу: enabled, running, slave ... */
   status?: (draft: D, ctx: Ctx, itemId: string | null) => string[]
   about: string

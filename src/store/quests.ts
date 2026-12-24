@@ -33,7 +33,7 @@ export const createQuestSlice: StateCreator<AppState, [], [], QuestSlice> = (set
   completed: {},
   lastCompleted: null,
   nudge: null,
-  beginQuest: (id, version) => set({ activeQuest: { id, version, confirmed: [] }, nudge: null }),
+  beginQuest: (id, version) => set({ activeQuest: { id, version, confirmed: [] }, activeTicket: null, closedTicket: null, nudge: null }),
   confirmStep: (stepId) =>
     set((state) =>
       state.activeQuest && !state.activeQuest.confirmed.includes(stepId)

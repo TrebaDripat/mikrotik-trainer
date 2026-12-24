@@ -18,8 +18,13 @@ export interface Box extends Point {
 
 export type CableId = 'laptop' | 'camera' | 'wan' | 'site' | 'phone'
 
-/** Меньше сцена не сжимается: на узком экране она прокручивается внутри своей рамки. */
+/** На меньшей рамке сцена рисуется такой же, но уменьшенной. */
 export const MIN_SIZE = { w: 940, h: 548 }
+/** Мельче надписи уже не прочитать: дальше сцена прокручивается внутри своей рамки. */
+const MIN_SCALE = 0.84
+
+/** Во сколько раз уменьшить сцену, чтобы она вошла в рамку целиком. */
+export const sceneScale = (width: number): number => Math.min(1, Math.max(MIN_SCALE, width / MIN_SIZE.w))
 export const CARD = { w: 258, h: 190 }
 /** Лишняя строка на посылке: зачёркнутый старый адрес над новым. */
 export const OLD_LINE = 26

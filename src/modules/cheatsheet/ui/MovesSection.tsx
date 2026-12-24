@@ -1,14 +1,12 @@
 import { Search } from 'lucide-react'
 import type { RosVersion } from '@/core/router/types'
 import { cx } from '@/shared/cx'
-import { Button, Panel, Segmented } from '@/shared/ui'
+import { Button, MenuPath, Panel, Rich, Segmented } from '@/shared/ui'
 import { MOVE_GROUPS } from '../data/moves'
 import type { MoveRow, Place, WinboxRow } from '../data/types'
 import { findRows, type Found } from '../logic/find'
 import { patchCheatsheet, useCheatsheet, type Filter } from '../store'
 import { openInTrainer } from '../trainer'
-import { MenuPath } from './MenuPath'
-import { Rich } from './Rich'
 
 const FILTERS: { value: Filter; label: string }[] = [{ value: 'all', label: 'Всё' }, ...MOVE_GROUPS.map((group) => ({ value: group.id, label: group.title })), { value: 'winbox', label: 'WinBox 3 и 4' }]
 

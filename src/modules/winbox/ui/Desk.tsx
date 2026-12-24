@@ -6,8 +6,10 @@ import { clickTarget } from '../engine/actions'
 import { dialogDef, windowDef, wizardDef } from '../engine/lookup'
 import type { Ctx } from '../engine/types'
 import { useCtx } from './context'
+import { DeskNote } from './DeskNote'
 import { DialogWindow } from './DialogWindow'
 import { ListWindow } from './ListWindow'
+import { ToolWindow } from './ToolWindow'
 import { hostOf, WindowFrame, type Size } from './WindowFrame'
 import { WizardWindow } from './WizardWindow'
 
@@ -41,6 +43,7 @@ export function Desk() {
   const stable = windows.toSorted((a, b) => a.key.localeCompare(b.key))
   return (
     <div ref={box} className={cx('relative isolate min-w-0 flex-1 bg-wb-desk', filled ? 'overflow-hidden' : 'overflow-auto')}>
+      {windows.length === 0 && <DeskNote />}
       {stable.map((w) => (
         <DeskWindow key={w.key} w={w} active={w.z === top} desk={size} />
       ))}
@@ -58,6 +61,18 @@ function titleOf(w: WbWindow, ctx: Ctx): string {
 const DeskWindow = memo(function DeskWindow({ w, active, desk }: { w: WbWindow; active: boolean; desk: Size }) {
   const ctx = useCtx()
   const frame = { w, active, desk, title: titleOf(w, ctx) }
+  const tool = w.kind === 'window' ? windowDef(w.defId).tool : undefined
+  if (tool) {
+    // Enter в поле - то же, что Start.
+    const onEnter = (event: KeyboardEvent<HTMLElement>) => {
+      if (event.key === 'Enter' && event.target instanceof HTMLInputElement) clickTarget(`${hostOf(w)}/btn:start`)
+    }
+    return (
+      <WindowFrame {...frame} size={windowDef(w.defId).size} onKeyDown={onEnter}>
+        <ToolWindow defId={w.defId} tool={tool} draft={w.draft} selected={w.selected} />
+      </WindowFrame>
+    )
+  }
   if (w.kind === 'window') {
     return (
       <WindowFrame {...frame} size={windowDef(w.defId).size}>

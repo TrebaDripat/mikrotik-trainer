@@ -43,6 +43,12 @@ export const portForward: Scenario = {
   label: 'Проброс порта',
   term: 'dst-nat',
   question: 'Как попасть на камеру из интернета',
+  lesson: 'port-forward',
+  intro: {
+    what: 'Проброс порта — правило на роутере: «кто стучится на этот номер двери, того веди к камере».',
+    why: 'Снаружи виден только роутер. Чтобы дойти до устройства за ним, роутеру нужно сказать, кому отдавать такие посылки.',
+    without: 'Стук снаружи упирается в роутер: он сам ничего не ждал и кому отдать, не знает.',
+  },
   actors: ['camera', 'router', 'provider', 'phone'],
   steps: [
     {
@@ -76,7 +82,7 @@ export const portForward: Scenario = {
       title: `Filter Rules проверяет посылку и видит уже порт ${camera.port}`,
       path: ['router'],
       continues: 'dst-nat',
-      stamp: 'accept',
+      stamp: { text: 'accept', tone: 'ok' },
       parcel: request({ ...phone, mac: MAC.isp }, { ...camera, mac: MAC.routerWan }),
       plain: [
         `Получателя роутер меняет до фильтра. Порт ${door.port} фильтр не увидит никогда, только ${camera.ip} и порт ${camera.port}.`,

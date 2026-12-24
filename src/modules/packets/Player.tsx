@@ -56,7 +56,7 @@ export function Player({ scenario }: { scenario: Scenario }) {
   const { fork } = scenario
 
   return (
-    <div className="mt-2.5 grid gap-4 min-[1350px]:grid-cols-[minmax(0,1fr)_340px] min-[1420px]:grid-cols-[minmax(0,1fr)_360px]">
+    <div className="mt-3 grid gap-4 min-[1350px]:grid-cols-[minmax(0,1fr)_340px] min-[1420px]:grid-cols-[minmax(0,1fr)_360px]">
       <Panel aria-label="Сцена" className="min-w-0 self-start">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1.5 px-4 py-2">
           <div aria-live="polite" aria-atomic className="flex flex-wrap items-baseline gap-x-3">

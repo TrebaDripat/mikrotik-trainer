@@ -40,9 +40,10 @@ export function moveBefore(config: RouterConfig, key: CollectionKey, id: string,
   return { ...config, [key]: items }
 }
 
-/** Старые wlan существуют только в v6, новые wifi - только в v7: это разные драйверы одного радио. */
+/** Старые wlan существуют только в v6, новые wifi - только в v7: это разные драйверы одного радио. WireGuard появился в v7. */
 export function isIfaceVisible(iface: Iface, version: RosVersion): boolean {
-  return iface.kind === 'wlan' ? version === 'v6' : iface.kind === 'wifi' ? version === 'v7' : true
+  if (iface.kind === 'wlan') return version === 'v6'
+  return iface.kind === 'wifi' || iface.kind === 'wireguard' ? version === 'v7' : true
 }
 
 export function visibleIfaces(config: RouterConfig, version: RosVersion): Iface[] {

@@ -1,5 +1,7 @@
 import type { StateCreator } from 'zustand'
-import type { CollectionKey, RouterConfig } from '@/core/router/types'
+import type { CollectionKey, RosVersion, RouterConfig } from '@/core/router/types'
+import type { QuestId } from '@/shared/quests'
+import type { TicketId } from '@/shared/tickets'
 import type { AppState } from './index'
 
 /** Плавающее окно внутри рабочей области WinBox: список, диалог или мастер. */
@@ -47,16 +49,19 @@ export interface WinboxSlice {
   commentFor: WbComment | null
   /** Safe Mode: копия настроек, к которой роутер вернётся при обрыве связи. */
   safeModeBackup: RouterConfig | null
-  /** Просьба другого модуля открыть окно, например ссылка из шпаргалки. */
-  pendingWindow: { windowId: string; tabId?: string } | null
+  /** Просьба другого модуля открыть окно, например ссылка из шпаргалки. version - версия, в которой оно есть. */
+  pendingWindow: { windowId: string; tabId?: string; version?: RosVersion } | null
+  /** Просьба урока начать квест или взять заявку: тренажёр выполнит её, когда откроется. */
+  pendingWork: { quest: QuestId } | { ticket: TicketId } | null
   setWindows: (change: (windows: WbWindow[]) => WbWindow[]) => void
   setOpenMenu: (menu: string | null) => void
   setOpenAddMenu: (target: string | null) => void
   setMessage: (message: WbMessage | null) => void
   setCommentFor: (comment: WbComment | null) => void
   setSafeModeBackup: (config: RouterConfig | null) => void
-  requestWindow: (windowId: string, tabId?: string) => void
+  requestWindow: (windowId: string, tabId?: string, version?: RosVersion) => void
   clearPendingWindow: () => void
+  requestWork: (work: { quest: QuestId } | { ticket: TicketId } | null) => void
 }
 
 export const createWinboxSlice: StateCreator<AppState, [], [], WinboxSlice> = (set) => ({
@@ -67,12 +72,14 @@ export const createWinboxSlice: StateCreator<AppState, [], [], WinboxSlice> = (s
   commentFor: null,
   safeModeBackup: null,
   pendingWindow: null,
+  pendingWork: null,
   setWindows: (change) => set((state) => ({ windows: change(state.windows) })),
   setOpenMenu: (openMenu) => set({ openMenu }),
   setOpenAddMenu: (openAddMenu) => set({ openAddMenu }),
   setMessage: (message) => set({ message }),
   setCommentFor: (commentFor) => set({ commentFor }),
   setSafeModeBackup: (safeModeBackup) => set({ safeModeBackup }),
-  requestWindow: (windowId, tabId) => set({ pendingWindow: { windowId, tabId } }),
+  requestWindow: (windowId, tabId, version) => set({ pendingWindow: { windowId, tabId, version } }),
   clearPendingWindow: () => set({ pendingWindow: null }),
+  requestWork: (pendingWork) => set({ pendingWork }),
 })

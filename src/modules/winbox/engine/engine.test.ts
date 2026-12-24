@@ -106,8 +106,10 @@ describe('открытый диалог не спорит со списком', 
     let checked = 0
     for (const version of ['v6', 'v7'] as const) {
       app().setVersion(version)
-      app().loadConfig(addItem(stateAfter('vlan', version), 'routes', { id: 'route:1', dstAddress: '10.0.0.0/8', gateway: '203.0.113.1', distance: 1, checkGateway: '', disabled: false, comment: '' }))
-      const item = (app().config[collection] as Item[]).find(({ id: itemId }) => def.load?.(itemId, currentCtx()))
+      app().loadConfig(addItem(stateAfter('care', version), 'routes', { id: 'route:1', dstAddress: '10.0.0.0/8', gateway: '203.0.113.1', distance: 1, checkGateway: '', disabled: false, comment: '' }))
+      // Последнего пользователя с полными правами выключить нельзя, поэтому берём того, кто уже выключен.
+      const items = (app().config[collection] as Item[]).filter(({ id: itemId }) => def.load?.(itemId, currentCtx()))
+      const item = id === 'user' ? items.find(({ disabled }) => disabled) : items[0]
       const host = WINDOWS.find((w) => (!w.versions || w.versions.includes(version)) && w.tabs.some((tab) => tab.list?.collection === collection))
       if (!item || !host) continue
       const { id: tabId, list } = host.tabs.find((tab) => tab.list?.collection === collection)!

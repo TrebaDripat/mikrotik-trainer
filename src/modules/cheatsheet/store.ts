@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { MoveGroupId, TroubleId } from './data/types'
 
-export type Section = 'moves' | 'troubles' | 'flags'
+export type Section = 'moves' | 'troubles' | 'flags' | 'glossary' | 'tables' | 'checklists'
 export type Filter = 'all' | MoveGroupId | 'winbox'
 
 /**
@@ -17,6 +17,6 @@ interface CheatsheetState {
   ticked: Record<string, boolean>
 }
 
-export const useCheatsheet = create<CheatsheetState>()(() => ({ section: 'moves', query: '', filter: 'all', troubleId: 'no-internet', ticked: {} }))
+export const useCheatsheet = create<CheatsheetState>()(() => ({ section: 'troubles', query: '', filter: 'all', troubleId: 'no-internet', ticked: {} }))
 
 export const patchCheatsheet = (patch: Partial<CheatsheetState>) => useCheatsheet.setState(patch)

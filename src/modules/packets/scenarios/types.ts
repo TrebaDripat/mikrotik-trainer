@@ -1,6 +1,8 @@
+import type { LessonId } from '@/shared/lessons'
+
 /** Сценарии - чистые данные. Компоненты сцены рисуют их и ничего не знают о содержании. */
 
-export type ScenarioId = 'dhcp' | 'arp' | 'dns' | 'masquerade' | 'port-forward'
+export type ScenarioId = 'dhcp' | 'arp' | 'ping' | 'dns' | 'tcp' | 'masquerade' | 'port-forward' | 'firewall' | 'vpn'
 
 export type NodeId = 'laptop' | 'camera' | 'router' | 'provider' | 'site' | 'phone'
 
@@ -25,6 +27,8 @@ export interface Parcel {
   to: Side
   /** Что внутри, человеческими словами. */
   inside: string
+  /** Запас прыжков. Пишем, только когда речь о нём. */
+  ttl?: number
 }
 
 export type FieldId = 'fromIp' | 'fromPort' | 'fromMac' | 'toIp' | 'toPort' | 'toMac'
@@ -55,8 +59,8 @@ export interface Step {
   continues?: string
   /** Крик на всю локальную сеть: копии получают все. */
   shout?: boolean
-  /** Штамп на посылке, например решение фильтра. */
-  stamp?: string
+  /** Штамп на посылке: решение фильтра или её судьба. */
+  stamp?: { text: string; tone: 'ok' | 'bad' }
   /** «Простыми словами»: два коротких абзаца. */
   plain: string[]
   /** Пояснения к полям, если обычных из словаря мало. */
@@ -73,6 +77,10 @@ export interface Scenario {
   /** Термин рядом с названием: его ученик встретит в WinBox. */
   term?: string
   question: string
+  /** Что это, зачем придумали и что было бы без этого. По одной-две фразы. */
+  intro: { what: string; why: string; without: string }
+  /** Урок, где об этом подробно. */
+  lesson: LessonId
   /** Кто участвует. Остальные узлы на схеме приглушены. */
   actors: NodeId[]
   steps: Step[]

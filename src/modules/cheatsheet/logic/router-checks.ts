@@ -73,6 +73,7 @@ const FIELD: Record<RuleField, string> = {
   outIfaceId: 'Out. Interface',
   connectionState: 'Connection State',
   connectionNatState: 'Connection NAT State',
+  ipsecPolicy: 'IPsec Policy',
 }
 
 /** Почему нужное правило NAT есть в списке, но не срабатывает. */

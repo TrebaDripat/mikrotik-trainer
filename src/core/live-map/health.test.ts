@@ -4,8 +4,13 @@ import { createInitialConfig } from '@/core/router/initial'
 import { stateAfter, stateBefore } from '@/core/router/presets'
 import type { RosVersion, RouterConfig } from '@/core/router/types'
 import { QUESTS } from '@/shared/quests'
-import { linkNet, nodeStates } from './health'
+import { linkNet, nodeStates, probesOf } from './health'
 import { LINKS, NODES } from './scheme'
+import { runProbe } from '@/core/sim/evaluate'
+
+/** Первые шесть квестов строят сеть с нуля. Остальные работают уже с зелёным узлом и добавляют ему свою проверку. */
+const BUILDING = QUESTS.filter((quest) => quest.number <= 6)
+const ADDING = QUESTS.filter((quest) => quest.number > 6)
 
 const versions: RosVersion[] = ['v6', 'v7']
 const without = (config: RouterConfig) => updateItem(config, 'nat', 'nat:1', { disabled: true })
@@ -15,9 +20,17 @@ describe.each(versions)('узлы схемы в %s', (version) => {
     expect(new Set(Object.values(nodeStates(createInitialConfig(), version, [])))).toEqual(new Set(['idle']))
   })
 
-  it.each(QUESTS)('после квеста «$title» загорается его узел', ({ id, node }) => {
+  it.each(BUILDING)('после квеста «$title» загорается его узел', ({ id, node }) => {
     expect(nodeStates(stateBefore(id, version), version, [])[node]).toBe('idle')
     expect(nodeStates(stateAfter(id, version), version, [])[node]).toBe('ok')
+  })
+
+  it.each(ADDING)('квест «$title» добавляет узлу проверку, и она проходит', ({ id, node, probes }) => {
+    const done = stateAfter(id, version)
+    expect(probes.every((probe) => runProbe(probe, stateBefore(id, version), version).ok)).toBe(false)
+    expect(probes.every((probe) => runProbe(probe, done, version).ok)).toBe(true)
+    expect(probesOf(NODES.find((item) => item.id === node)!, done, version)).toEqual(expect.arrayContaining(probes))
+    expect(nodeStates(done, version, [])[node]).toBe('ok')
   })
 
   it('после шести квестов зелёное всё', () => {
@@ -65,6 +78,6 @@ describe('цвет проводов', () => {
 
 it('у каждого узла есть связь с роутером и свои проверки, а проверки квеста относятся к узлам схемы', () => {
   expect(NODES.filter((node) => node.id !== 'router').map((node) => node.id)).toEqual(LINKS.map((link) => link.to))
-  const checked = NODES.flatMap((node) => node.probes)
+  const checked = NODES.flatMap((node) => [...node.probes, ...(node.extra ?? [])])
   expect(QUESTS.flatMap((quest) => quest.probes).filter((id) => !checked.includes(id))).toEqual([])
 })

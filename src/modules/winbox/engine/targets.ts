@@ -13,6 +13,8 @@ import { dialogDef, menuPathTo, visibleTabs, windowDef } from './lookup'
  *   win:interfaces/interface/add:vlan    вариант из списка у кнопки «+»
  *   win:firewall/nat/row:nat:1           строка списка
  *   win:firewall/close                   крестик окна (так же dlg:... и wiz:...)
+ *   win:ping/field:to                    поле окна-инструмента
+ *   win:ping/btn:start                   его кнопка (start, stop, close)
  *   dlg:nat-rule/tab:action              вкладка диалога
  *   dlg:nat-rule/field:chain             поле
  *   dlg:nat-rule/btn:ok                  кнопка (ok, cancel, apply, disable, comment, copy, remove и свои id)
@@ -26,6 +28,7 @@ export type Target =
   | { type: 'close'; host: 'window' | 'dialog' | 'wizard'; defId: string }
   | { type: 'window-tab'; windowId: string; tabId: string }
   | { type: 'list'; windowId: string; tabId: string; part: 'btn' | 'add' | 'row'; id: string }
+  | { type: 'tool'; defId: string; part: 'field' | 'btn'; id: string }
   | { type: 'dialog' | 'wizard'; defId: string; part: 'tab' | 'field' | 'btn'; id: string }
 
 /** «row:nat:1» -> ['row', 'nat:1'] */
@@ -42,7 +45,10 @@ export function parseTarget(target: string): Target {
   const host = type === 'win' ? 'window' : type === 'dlg' ? 'dialog' : 'wizard'
   if (second === 'close') return { type: 'close', host, defId: id }
   if (type === 'win') {
-    if (third === undefined) return { type: 'window-tab', windowId: id, tabId: split(second)[1] }
+    if (third === undefined) {
+      const [part, partId] = split(second)
+      return part === 'tab' ? { type: 'window-tab', windowId: id, tabId: partId } : { type: 'tool', defId: id, part: part as 'field' | 'btn', id: partId }
+    }
     const [part, partId] = split(third)
     return { type: 'list', windowId: id, tabId: second, part: part as 'btn' | 'add' | 'row', id: partId }
   }
@@ -71,6 +77,7 @@ export function resolveTarget(target: string, s: Snapshot): string {
     const add = `win:${t.windowId}/${t.tabId}/btn:add`
     return t.part === 'add' && s.openAddMenu !== add ? add : target
   }
+  if (t.type === 'tool') return s.windows.some((w) => w.key === `window:${t.defId}`) ? target : menuTarget(menuPathTo({ window: t.defId }, s.version), s)
   if (t.type === 'dialog') {
     const open = s.windows.find((w) => w.key === `dialog:${t.defId}`)
     if (!open) {

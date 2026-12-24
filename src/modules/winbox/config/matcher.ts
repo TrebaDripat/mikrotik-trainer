@@ -10,6 +10,7 @@ const PROTOCOLS: Option[] = [
   { value: 'tcp', label: '6 (tcp)' },
   { value: 'udp', label: '17 (udp)' },
   { value: 'gre', label: '47 (gre)' },
+  { value: 'ipsec-esp', label: '50 (ipsec-esp)' },
 ]
 
 const hasPorts = (rule: RuleMatcher) => rule.protocol === 'tcp' || rule.protocol === 'udp'
@@ -21,7 +22,7 @@ export function matcherFields<D extends RuleMatcher>(chains: Option[], chainHint
     { kind: 'text', key: 'srcAddress', label: 'Src. Address', optional: true, negate: true, hint: 'От кого пакет. Можно вписать адрес или целую сеть: 192.168.88.0/24. Пусто — от кого угодно.' },
     { kind: 'text', key: 'dstAddress', label: 'Dst. Address', optional: true, negate: true, hint: hints.dstAddress ?? 'Кому пакет. Пусто — кому угодно.' },
     { kind: 'divider', key: 'line-1' },
-    { kind: 'select', key: 'protocol', label: 'Protocol', optional: true, negate: true, options: () => PROTOCOLS, hint: 'Вид трафика. Сайты и камеры — tcp, DNS и звонки — udp, ping — icmp. Пока протокол не выбран, поля портов серые.' },
+    { kind: 'select', key: 'protocol', label: 'Protocol', optional: true, negate: true, options: () => PROTOCOLS, hint: 'Вид трафика. Сайты и камеры — tcp, DNS и звонки — udp, ping — icmp, шифрованный груз IPsec — ipsec-esp. Пока протокол не выбран, поля портов серые.' },
     { kind: 'text', key: 'srcPort', label: 'Src. Port', optional: true, negate: true, readOnly: (d) => !hasPorts(d), hint: 'Порт отправителя. Почти всегда случайный, поэтому поле оставляют пустым.' },
     { kind: 'text', key: 'dstPort', label: 'Dst. Port', optional: true, negate: true, readOnly: (d) => !hasPorts(d), hint: hints.dstPort ?? 'Порт, на который пришёл пакет. У сайтов 80 и 443.' },
     { kind: 'closed', key: 'anyPort', label: 'Any. Port', hint: 'Сработает, если совпал порт отправителя или получателя. Нужен редко.' },

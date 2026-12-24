@@ -3,7 +3,7 @@ import { RotateCcw } from 'lucide-react'
 import { Button } from '@/shared/ui'
 import { useApp } from '@/store'
 
-/** Чистый лист: квесты, роутер и окна WinBox. Выбранная версия и место в учебных разделах - не прогресс, они остаются. */
+/** Чистый лист: уроки, квесты, заявки, роутер и окна WinBox. Выбранная версия и место в учебных разделах - не прогресс, они остаются. */
 export function resetProgress() {
   const { version, packets, subnets } = useApp.getState()
   useApp.setState({ ...useApp.getInitialState(), version, packets, subnets }, true)
@@ -28,7 +28,7 @@ export function ResetProgress() {
         <h2 id={title} className="text-xl font-semibold">
           Сбросить прогресс?
         </h2>
-        <p className="mt-2 text-[17px] leading-relaxed">Отметки о квестах в v6 и v7 исчезнут, а роутер в тренажёре снова станет пустым. Вернуть это нельзя.</p>
+        <p className="mt-2 text-[17px] leading-relaxed">Отметки об уроках, квестах и заявках исчезнут, а роутер в тренажёре снова станет пустым. Вернуть это нельзя.</p>
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <Button onClick={close}>Оставить как есть</Button>
           <Button

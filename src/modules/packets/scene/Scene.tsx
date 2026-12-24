@@ -6,7 +6,7 @@ import { cx } from '@/shared/cx'
 import { AddressChip } from '@/shared/ui'
 import { changedFields, continued } from '../label'
 import type { NodeId, Scenario, Step } from '../scenarios/types'
-import { cableArrows, cablePath, CARD, COPY, litCables, pathLength, route, sceneGeometry, type CableId, type Geometry, type LitCable } from './geometry'
+import { cableArrows, cablePath, CARD, COPY, litCables, pathLength, route, sceneGeometry, sceneScale, type CableId, type Geometry, type LitCable } from './geometry'
 import { Devices } from './Devices'
 import { beatsOf, Flight, Shout } from './motion'
 import { CopyCard, ParcelCard } from './Parcel'
@@ -76,16 +76,21 @@ function useSize(ref: RefObject<HTMLElement | null>) {
 export function Scene({ scenario, steps, index, className }: { scenario: Scenario; steps: Step[]; index: number; className?: string }) {
   const frame = useRef<HTMLDivElement>(null)
   const size = useSize(frame)
-  const geo = useMemo(() => size && sceneGeometry(size.w, size.h), [size])
+  const scale = size ? sceneScale(size.w) : 1
+  const geo = useMemo(() => size && sceneGeometry(size.w / scale, size.h / scale), [size, scale])
   return (
     <div ref={frame} className={cx('overflow-x-auto overflow-y-hidden', className)}>
       {/* Ветки DHCP отличаются только получателем: MAC в ключе не даёт переиграть шаг, который не изменился. */}
-      {geo && <Stage key={`${scenario.id} ${steps[index]!.id} ${steps[index]!.parcel.to.mac}`} frame={frame} geo={geo} scenario={scenario} steps={steps} index={index} />}
+      {geo && (
+        <div className="overflow-hidden" style={{ width: geo.w * scale, height: geo.h * scale }}>
+          <Stage key={`${scenario.id} ${steps[index]!.id} ${steps[index]!.parcel.to.mac}`} frame={frame} geo={geo} scale={scale} scenario={scenario} steps={steps} index={index} />
+        </div>
+      )}
     </div>
   )
 }
 
-function Stage({ frame, geo, scenario, steps, index }: { frame: RefObject<HTMLDivElement | null>; geo: Geometry; scenario: Scenario; steps: Step[]; index: number }) {
+function Stage({ frame, geo, scale, scenario, steps, index }: { frame: RefObject<HTMLDivElement | null>; geo: Geometry; scale: number; scenario: Scenario; steps: Step[]; index: number }) {
   const step = steps[index]!
   const { path } = step
   const shout = Boolean(step.shout)
@@ -94,10 +99,10 @@ function Stage({ frame, geo, scenario, steps, index }: { frame: RefObject<HTMLDi
   const points = route(geo, path)
   const beats = beatsOf(step, pathLength(points), fresh)
   const lit = litCables(path, shout)
-  useFollow(frame, geo, path, beats.start, beats.fly)
+  useFollow(frame, geo, scale, path, beats.start, beats.fly)
 
   return (
-    <div className="relative overflow-hidden" style={{ width: geo.w, height: geo.h }}>
+    <div className="relative origin-top-left overflow-hidden" style={{ width: geo.w, height: geo.h, transform: scale === 1 ? undefined : `scale(${scale})` }}>
       <Zones geo={geo} awake={scenario.actors.includes('provider')} shout={shout} />
       <Cables geo={geo} lit={lit} />
       {shout && <Shout from={geo.docks[path[0]!]} wall={geo.left} />}
@@ -116,10 +121,10 @@ function Stage({ frame, geo, scenario, steps, index }: { frame: RefObject<HTMLDi
 }
 
 /** На узком экране сцена шире рамки: рамка едет вслед за посылкой. */
-function useFollow(frame: RefObject<HTMLDivElement | null>, geo: Geometry, path: NodeId[], delay: number, duration: number) {
+function useFollow(frame: RefObject<HTMLDivElement | null>, geo: Geometry, scale: number, path: NodeId[], delay: number, duration: number) {
   const still = useReducedMotion()
-  const fromX = geo.docks[path[0]!].x
-  const toX = geo.docks[path.at(-1)!].x
+  const fromX = geo.docks[path[0]!].x * scale
+  const toX = geo.docks[path.at(-1)!].x * scale
   useEffect(() => {
     const box = frame.current
     if (!box || box.scrollWidth <= box.clientWidth) return

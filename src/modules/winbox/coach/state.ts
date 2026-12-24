@@ -18,10 +18,12 @@ interface CoachState {
   seenFinish: AppState['lastCompleted']
   /** Версия, об отличиях которой уже рассказали; с неё же ученик начал. */
   seenVersion: RosVersion
+  /** Чем заняться: учиться по квестам или чинить по заявкам. */
+  tab: 'quests' | 'tickets'
   demo: Demo | null
 }
 
-export const useCoach = create<CoachState>()(() => ({ seenFinish: null, seenVersion: useApp.getState().version, demo: null }))
+export const useCoach = create<CoachState>()(() => ({ seenFinish: null, seenVersion: useApp.getState().version, tab: 'quests', demo: null }))
 
 export const dismissFinish = () => useCoach.setState({ seenFinish: useApp.getState().lastCompleted })
 export const dismissVersionDiff = () => useCoach.setState({ seenVersion: useApp.getState().version })
@@ -30,5 +32,5 @@ export const dismissVersionDiff = () => useCoach.setState({ seenVersion: useApp.
 export function beginQuest(id: QuestId, version: RosVersion) {
   startQuest(id, version)
   useWbFocus.getState().show(null)
-  useCoach.setState({ seenFinish: useApp.getState().lastCompleted, seenVersion: version })
+  useCoach.setState({ seenFinish: useApp.getState().lastCompleted, seenVersion: version, tab: 'quests' })
 }

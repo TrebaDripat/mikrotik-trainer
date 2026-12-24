@@ -3,6 +3,7 @@ import { ifaceFlags } from '@/core/router/runtime'
 import type { Iface } from '@/core/router/types'
 import type { ColumnDef, Ctx, Row, WbIcon, WindowDef } from '../../engine/types'
 import { wlanType } from '../dialogs/wlan'
+import { nameOf } from '../records'
 
 /** Чем виды интерфейсов отличаются в списке. L2 MTU - обычные значения домашних моделей. */
 export const IFACE_KIND: Record<Iface['kind'], { type: string; icon: WbIcon; l2mtu: string; dialog: string }> = {
@@ -11,6 +12,7 @@ export const IFACE_KIND: Record<Iface['kind'], { type: string; icon: WbIcon; l2m
   vlan: { type: 'VLAN', icon: 'row-vlan', l2mtu: '1594', dialog: 'vlan' },
   wlan: { type: 'Wireless', icon: 'row-wifi', l2mtu: '1600', dialog: 'wlan' },
   wifi: { type: 'WiFi', icon: 'row-wifi', l2mtu: '1560', dialog: 'wifi-interface' },
+  wireguard: { type: 'WireGuard', icon: 'row-plain', l2mtu: '', dialog: 'wireguard' },
 }
 
 export const ifaceIcon = (iface: Iface | undefined): WbIcon => (iface ? IFACE_KIND[iface.kind].icon : 'row-plain')
@@ -41,7 +43,7 @@ export function ifaceRows(ctx: Ctx, keep: (iface: Iface) => boolean = () => true
       cells: {
         name: iface.name,
         type: iface.kind === 'wlan' ? wlanType(iface) : IFACE_KIND[iface.kind].type,
-        mtu: '1500',
+        mtu: iface.kind === 'wireguard' ? String(iface.mtu) : '1500',
         l2mtu: IFACE_KIND[iface.kind].l2mtu,
         tx: '0 bps',
         rx: '0 bps',
@@ -98,6 +100,7 @@ export const interfacesWindow: WindowDef = {
             { id: 'ip-tunnel', label: 'IP Tunnel', run: { stub: IPIP } },
             { id: 'gre', label: 'GRE Tunnel', run: { stub: GRE } },
             { id: 'pppoe-client', label: 'PPPoE Client', run: { stub: 'Если провайдер выдал логин и пароль, интернет чаще всего включают здесь, а не через DHCP Client.' } },
+            { id: 'wireguard', label: 'WireGuard', versions: ['v7'], run: { dialog: 'wireguard' } },
             { id: 'l2tp-client', label: 'L2TP Client', run: { stub: 'Вход в чужую сеть по логину и паролю: VPN в офис или подключение у некоторых провайдеров.' } },
           ],
         },
@@ -109,7 +112,27 @@ export const interfacesWindow: WindowDef = {
     {
       id: 'interface-list',
       label: 'Interface List',
-      stub: 'Ярлыки для групп интерфейсов. В заводской конфигурации их два: WAN — порт к провайдеру, LAN — мост. Правила firewall смотрят на ярлык, поэтому новую рабочую сеть потом добавляют в LAN. На пустом роутере этих ярлыков нет, и в тренажёре правила указывают интерфейс прямо.',
+      list: {
+        collection: 'ifaceListMembers',
+        add: { dialog: 'iface-list-member' },
+        open: (rowId) => ({ dialog: 'iface-list-member', itemId: rowId }),
+        columns: [
+          { id: 'list', label: 'List', width: 140 },
+          { id: 'iface', label: 'Interface', width: 160 },
+        ],
+        rows: ({ config }) =>
+          config.ifaceListMembers.map((member) => ({
+            id: member.id,
+            flags: member.disabled ? 'X' : '',
+            comment: member.comment,
+            disabled: member.disabled,
+            invalid: !config.ifaceLists.some((list) => list.id === member.listId) || !ifaceById(config, member.ifaceId),
+            icon: ifaceIcon(ifaceById(config, member.ifaceId)),
+            cells: { list: nameOf(config.ifaceLists, member.listId), iface: ifaceName(config, member.ifaceId) },
+          })),
+        buttons: [{ id: 'lists', label: 'Lists', run: { window: 'iface-lists' }, hint: 'Сами списки: здесь их создают, а на этой вкладке записывают в них интерфейсы.' }],
+        empty: 'Пока пусто. Список — это ярлык на группу интерфейсов: «свои» или «провайдер». На заводской настройке их два, LAN и WAN, и правила Firewall смотрят на них. На сброшенном роутере ярлыков нет, их создают кнопкой Lists.',
+      },
     },
     { id: 'ethernet', label: 'Ethernet', stub: 'Тот же список, но только гнёзда ether. Удобно, когда интерфейсов набралось много.' },
     { id: 'eoip', label: 'EoIP Tunnel', stub: EOIP },
