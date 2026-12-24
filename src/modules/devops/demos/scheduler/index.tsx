@@ -59,7 +59,9 @@ function Node({ name, pods, onDrop }: { name: NodeName; pods: Pod[]; onDrop: (id
       <h4 className="flex flex-wrap items-center gap-x-2 text-[15px] font-semibold">
         <Server aria-hidden className="size-4.5 text-ink-2" />
         {name}
-        <span className="text-[14px] font-normal text-ink-2">на деле занят на {busy(pods, name)}&nbsp;%</span>
+        <span className="text-[14px] font-normal text-ink-2">
+          <span className="max-sm:hidden">на деле </span>занят на {busy(pods, name)}&nbsp;%
+        </span>
       </h4>
       <div className="mt-2 flex gap-2 sm:gap-4">
         <Tank title="Процессор" total={ROOM.cpu} unit="m" used={cpu} pods={here} size={(kind) => KINDS[kind].cpu} onDrop={onDrop} />
@@ -74,10 +76,10 @@ export default function Scheduler() {
   const [pods, setPods] = useState(START)
   const queue = waiting(pods)
   return (
-    <div className="space-y-3">
+    <div className="flex flex-col gap-3">
       <div role="group" aria-label="Поставить под" className="flex flex-wrap items-center gap-1.5">
         {KIND_LIST.map((kind) => (
-          <Button key={kind} size="sm" className="min-h-9 gap-1.5 px-2.5" disabled={queue.length >= 3} onClick={() => setPods(add(pods, kind))}>
+          <Button key={kind} size="sm" className="min-h-9 gap-1.5 px-2.5" disabled={queue.length >= 3} onClick={() => setPods((now) => add(now, kind))}>
             <Plus aria-hidden className="size-4" />
             <span className="font-mono">{kind}</span>
             <span className="font-normal text-ink-2 tabular-nums">
@@ -85,17 +87,18 @@ export default function Scheduler() {
             </span>
           </Button>
         ))}
-        <span className="ml-1 text-[14px] text-ink-2 max-sm:hidden">Щёлкни по поду, и он уйдёт.</span>
+        <span className="ml-1 text-[14px] text-ink-2">Щелчок по поду — минус копия.</span>
       </div>
 
       <div className="grid grid-cols-2 gap-2 sm:gap-4">
         {NODES.map((name) => (
-          <Node key={name} name={name} pods={pods} onDrop={(id) => setPods(drop(pods, id))} />
+          <Node key={name} name={name} pods={pods} onDrop={(id) => setPods((now) => drop(now, id))} />
         ))}
       </div>
-      <p className="flex items-start gap-2 text-[14px] text-ink-2">
+      {/* На телефоне эта строка уходит вниз: событие и вывод тогда видны вместе с узлами. */}
+      <p className="flex items-start gap-2 text-[14px] text-ink-2 max-sm:order-last">
         <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
-        Третий узел, shop-1, управляющий: поды магазина туда не пускают.
+        Третий узел, shop-1, управляющий: поды магазина туда не пускают. А report считает продажи для директора.
       </p>
 
       {queue.length > 0 && (
@@ -103,7 +106,7 @@ export default function Scheduler() {
           <ul aria-label="Ждут места" className="flex flex-wrap items-center gap-1.5">
             {queue.map(({ id, kind }) => (
               <li key={id}>
-                <button type="button" onClick={() => setPods(drop(pods, id))} aria-label={`Убрать ждущий ${kind}`} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-dashed border-steel px-3 font-mono text-[14px] transition-colors duration-150 hover:bg-white/12">
+                <button type="button" onClick={() => setPods((now) => drop(now, id))} aria-label={`Убрать ждущий ${kind}`} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-dashed border-steel px-3 font-mono text-[14px] transition-colors duration-150 hover:bg-white/12">
                   <Hourglass aria-hidden className="size-4" />
                   {kind} Pending
                 </button>

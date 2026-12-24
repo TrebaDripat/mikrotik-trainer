@@ -88,7 +88,7 @@ export const SERVICES: CommandGroup[] = [
         run: 'journalctl -u cron --since today --no-pager | grep CMD',
         more: [{ text: 'Что вообще стоит в расписании', run: 'crontab -l' }],
         parts: [['-u cron', 'только служба [[cron]]'], ['--since today', 'с полуночи'], ['--no-pager', 'вывести сразу, без листания'], ['grep CMD', 'только строки о запусках'], ['crontab', 'расписание твоего пользователя'], ['-l', 'показать, ничего не меняя']],
-        screen: ['Mar 16 03:00:01 shop-1 CRON[2101]: (deploy) CMD «(/opt/shop/backup.sh)»'],
+        screen: ['Mar 16 03:00:01 shop-1 CRON[2101]: (deploy) CMD «(/usr/local/bin/backup.sh)»'],
         look: 'Строка значит только «cron запустил», а не «скрипт справился». Удачу ищи в журнале самого скрипта. Расписание другого человека — `sudo crontab -u имя -l`.',
         words: 'крон cron таймер ночью не запустился копия бэкап планировщик',
         lesson: 'cron',

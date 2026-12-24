@@ -96,7 +96,7 @@ export function CronCalc() {
         ))}
       </div>
       <div className="mt-3">
-        <CommandLine run={`${fields.join(' ')} «что запускать=/opt/shop/backup.sh» >> /var/log/shop-backup.log 2>&1`} prompt={false} />
+        <CommandLine run={`${fields.join(' ')} «что запускать=/usr/local/bin/backup.sh» >> /var/log/shop-backup.log 2>&1`} prompt={false} />
       </div>
       <p className="mt-2 text-[15px] leading-relaxed text-ink-2">
         <Rich text="Эту строку вписывают через `crontab -e`. Хвост `>>` складывает ответы скрипта в журнал: иначе они пропадут. Время здесь по этому компьютеру, а сервер считает по своему, часто по UTC: проверь `timedatectl`." />

@@ -10,6 +10,9 @@ const MOVE = { duration: 0.45, ease: 'easeInOut' } as const
 /** База и api нарисованы своими цветами, остальное чернилами. */
 const COLOR: Record<string, string> = { postgres: 'bg-guest', api: 'bg-lan', worker: 'bg-ink-3' }
 
+/** На узком телефоне все пять колонок free не помещаются. Общий объём уходит первым: главное здесь - available. */
+const SPARE_COLUMN = 'max-[389px]:hidden'
+
 /** Кусок памяти. Подпись видна, если кусок достаточно широкий. */
 function Piece({ mb, title, look, fresh = false }: { mb: number; title: string; look: string; fresh?: boolean }) {
   return (
@@ -85,7 +88,7 @@ export default function MemoryPressure() {
                   <span className="sr-only">Что</span>
                 </th>
                 {cells.map(([name, , main]) => (
-                  <th key={name} scope="col" className={cx('pl-2 font-normal', main ? 'font-semibold underline underline-offset-4' : 'text-steel')}>
+                  <th key={name} scope="col" className={cx('pl-2 font-normal', main ? 'font-semibold underline underline-offset-4' : 'text-steel', name === 'total' && SPARE_COLUMN)}>
                     {name}
                   </th>
                 ))}
@@ -97,7 +100,7 @@ export default function MemoryPressure() {
                   Mem:
                 </th>
                 {cells.map(([name, value, main]) => (
-                  <td key={name} className={cx('pl-2 tabular-nums', main ? 'font-semibold' : 'text-steel')}>
+                  <td key={name} className={cx('pl-2 tabular-nums', main ? 'font-semibold' : 'text-steel', name === 'total' && SPARE_COLUMN)}>
                     {value}
                   </td>
                 ))}

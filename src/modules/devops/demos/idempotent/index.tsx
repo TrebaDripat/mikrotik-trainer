@@ -14,7 +14,14 @@ function Column({ title, task, side }: { title: string; task: string[]; side: Si
   return (
     <section aria-label={title} className="min-w-0 space-y-2.5">
       <h4 className="font-semibold">{title}</h4>
-      <pre className="rounded-lg bg-ink px-3.5 py-2.5 font-mono text-[13px] leading-5 [overflow-wrap:anywhere] whitespace-pre-wrap text-white min-[720px]:min-h-25">{task.join('\n')}</pre>
+      <pre className="rounded-lg bg-ink px-3.5 py-2.5 font-mono text-[13px] leading-5 [overflow-wrap:anywhere] whitespace-pre-wrap text-white min-[720px]:min-h-25">
+        {/* Хвост длинной строки уходит под неё с отступом: у левого края он читался бы как новая строка файла. */}
+        {task.map((line) => (
+          <span key={line} className="block pl-[6ch] -indent-[6ch]">
+            {line}
+          </span>
+        ))}
+      </pre>
       <div className="rounded-lg bg-sunken px-3.5 py-2.5 ring-1 ring-line ring-inset">
         <p className="flex items-center gap-1.5 font-mono text-[13px] text-ink-2">
           <FileText aria-hidden className="size-3.5 shrink-0" />

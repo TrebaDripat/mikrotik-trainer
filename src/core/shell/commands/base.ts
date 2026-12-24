@@ -156,6 +156,10 @@ const quiet = (code: number, about: string): Command => ({ manual: { about }, ru
 export const commands: Record<string, Command> = {
   help,
   man,
+  uname: {
+    manual: { about: 'какое здесь ядро и система', flags: { '-r': 'только версия ядра', '-a': 'всё сразу' } },
+    run: ({ m, args }) => ({ out: args.includes('-a') ? `Linux ${m.host} 6.8.0-90-generic #91-Ubuntu SMP PREEMPT_DYNAMIC x86_64 x86_64 x86_64 GNU/Linux\n` : args.includes('-r') ? '6.8.0-90-generic\n' : 'Linux\n' }),
+  },
   whoami: { manual: { about: 'под каким именем ты вошёл' }, run: ({ user }) => ({ out: `${user}\n` }) },
   id: { manual: { about: 'твоё имя, номер и группы', args: ['о ком'] }, run: ({ m, user, args: [name = user] }) => (m.users[name] ? { out: idText(m, name) } : { err: `id: ‘${name}’: no such user\n`, code: 1 }) },
   groups: { manual: { about: 'в каких ты группах' }, run: ({ m, user, args: [name = user] }) => ({ out: `${m.users[name]?.groups.join(' ') ?? ''}\n` }) },

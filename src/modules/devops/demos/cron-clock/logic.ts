@@ -25,9 +25,13 @@ export interface Field {
   values: number[]
 }
 export type Schedule = Record<FieldInfo['id'], Field>
-export type Parsed = { ok: true; schedule: Schedule } | { ok: false; field: FieldInfo }
+/** said - почему так писать нельзя и как надо. */
+export type Parsed = { ok: true; schedule: Schedule } | { ok: false; field: FieldInfo; said: string }
 
-function parseField(text: string, { min, max, names }: FieldInfo): Field | null {
+/** Поле, а если записано неверно - объяснение. Ответ crontab называем только там, где он известен точно. */
+function parseField(text: string, { min, max, names, bad, hint }: FieldInfo): Field | string {
+  if (text === '') return 'Пустым поле не оставляют: остальные сдвинутся на его место. Подходит любое значение — поставь `*`.'
+  const refused = `Сохранить расписание не даст, ответит \`${bad}\`. ${hint}`
   const one = (word: string) => {
     const named = names?.indexOf(word.toLowerCase()) ?? -1
     // Месяцы считают с единицы, дни недели с нуля: оба раза это min.
@@ -36,12 +40,13 @@ function parseField(text: string, { min, max, names }: FieldInfo): Field | null 
   const values = new Set<number>()
   for (const part of text.split(',')) {
     const match = /^(?:(\*)|(\w+)(?:-(\w+))?)(?:\/(\d+))?$/.exec(part)
-    if (!match) return null
+    if (!match) return refused
     const [, star, from = '', to, step] = match
-    // «5/15» cron не понимает: шаг бывает только у звёздочки и у промежутка.
-    if (step !== undefined && !star && to === undefined) return null
     const [first, last, by] = [star ? min : one(from), star ? max : one(to ?? from), step === undefined ? 1 : Number(step)]
-    if (!(first >= min && last <= max && first <= last && by > 0)) return null
+    if (![first, last].every((value) => value >= min && value <= max)) return refused
+    if (step !== undefined && !star && to === undefined) return `Шаг ставят после звёздочки или промежутка: \`${from}-${max}/${step}\`. Короткую запись \`${part}\` разные программы понимают по-разному.`
+    if (first > last) return `Промежуток идёт только вперёд. Через край его пишут двумя кусками: \`${from}-${max},${min}-${to}\`.`
+    if (by === 0) return 'Нулевого шага не бывает: самый маленький — единица.'
     for (let value = first; value <= last; value += by) values.add(value)
   }
   return { star: text.startsWith('*'), values: [...values].sort((a, b) => a - b) }
@@ -51,7 +56,7 @@ export function parse(fields: readonly string[]): Parsed {
   const schedule: Partial<Schedule> = {}
   for (const [index, info] of FIELDS.entries()) {
     const field = parseField(fields[index] ?? '', info)
-    if (!field) return { ok: false, field: info }
+    if (typeof field === 'string') return { ok: false, field: info, said: field }
     schedule[info.id] = info.id === 'weekday' ? { ...field, values: [...new Set(field.values.map((day) => day % 7))].sort((a, b) => a - b) } : field
   }
   return { ok: true, schedule: schedule as Schedule }
@@ -159,15 +164,20 @@ export function words(schedule: Schedule): string {
   return text[0]!.toUpperCase() + text.slice(1)
 }
 
+/** Сколько дней бывает в месяце, самое большее. */
+const LONGEST = [31, 29, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+
 /** На что здесь обратить внимание. */
 export function remark(schedule: Schedule, runs: number): string {
-  const { minute, hour, day, weekday } = schedule
+  const { minute, hour, day, month, weekday } = schedule
   if (runs === 0) return 'Такого дня в календаре нет: задание не сработает никогда, и cron об этом не предупредит.'
   if (eitherDay(schedule)) return 'День месяца и день недели заданы оба, и cron хватает любого из двух. Поэтому «пятницу, 13-е» так не записать: выйдет каждое 13-е и каждая пятница.'
+  if (month.values.some((value) => day.values[0]! > LONGEST[value - 1]!)) return 'Такое число есть не в каждом месяце. Где его нет, задание просто не сработает.'
   if (minute.values.length === 60 && hour.values.length < 24) return `За сутки ${hour.values.length * 60} ${plural(hour.values.length * 60, 'запуск', 'запуска', 'запусков')}: звёздочка в первом поле значит «каждая минута». Нужен один запуск — поставь туда \`0\`.`
   const [a = 0, b = 0] = minute.values
   const tail = 60 - (minute.values.at(-1) ?? 0) + a
-  if (minute.star && minute.values.length > 2 && b - a !== tail) return `Час на такие шаги ровно не делится: после минуты ${minute.values.at(-1)} пауза будет ${tail} ${plural(tail, 'минута', 'минуты', 'минут')}, а не ${b - a}.`
+  // Если часы заданы, после последней минуты ждать придётся не до следующего часа, и считать паузу незачем.
+  if (minute.star && hour.values.length === 24 && minute.values.length > 1 && b - a !== tail) return `Час на такие шаги ровно не делится: после минуты ${minute.values.at(-1)} пауза будет ${tail} ${plural(tail, 'минута', 'минуты', 'минут')}, а не ${b - a}.`
   if (hour.values.length < 24 && day.values.length === 31 && weekday.values.length === 7) return 'Час здесь по часам сервера, а они идут по UTC. В Киеве в это время на два или три часа больше.'
   return `Сейчас на сервере вторник, 16 марта, 10:15 по UTC. От этой минуты и считаем.`
 }

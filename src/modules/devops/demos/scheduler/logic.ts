@@ -77,7 +77,7 @@ export function told(pods: readonly Pod[]): string {
   const spare = NODES.map((node) => ROOM.cpu - promised(pods, node).cpu)
   const real = `На деле процессор занят на ${NODES.map((node) => `${busy(pods, node)}\u00a0%`).join(' и ')}, но место считают по обещаниям.`
   if (short.every((lack) => lack.includes('Insufficient cpu'))) {
-    if (spare[0]! + spare[1]! >= cpu) return `\`${first.kind}\` просит ${cpu}m, а свободно по ${spare.map((left) => `${left}m`).join(' и ')}. Вместе хватило бы, но под не режут пополам. ${real}`
+    if (spare[0]! + spare[1]! >= cpu) return `\`${first.kind}\` просит ${cpu}m, а свободно ${spare.map((left) => `${left}m`).join(' и ')}. Вместе хватило бы, но под не режут пополам. ${real}`
     return `\`${first.kind}\` просит ${cpu}m, а столько процессора уже никому не пообещать. ${real}`
   }
   if (short.every((lack) => lack.includes('Insufficient memory'))) return `\`${first.kind}\` просит ${mem}Mi памяти, и ни на одном узле столько не свободно. Процессор ещё есть, но нужно и то и другое сразу.`

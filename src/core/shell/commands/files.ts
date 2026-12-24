@@ -154,6 +154,7 @@ const cd: Command = {
   manual: { about: 'переходит в папку', args: ['куда: «..» это на уровень выше, «~» домой, «-» туда, где был'] },
   run: ({ m, args, user }) => {
     const [target = '~'] = args
+    if (target === '-' && !m.oldCwd) return { err: '-bash: cd: OLDPWD not set\n', code: 1 }
     const to = target === '~' ? (m.users[m.user]?.home ?? '/') : target === '-' ? m.oldCwd : target
     const found = find(m, to, user)
     if (isError(found)) return { err: `-bash: cd: ${target}: ${FS_TEXT[found]}\n`, code: 1 }
@@ -423,7 +424,7 @@ const du = command({ about: 'считает, сколько места зани�
   return { out, err, code: err ? 1 : 0 }
 })
 
-const df = command({ about: 'показывает, сколько места на дисках', flags: { '-h': 'размеры в понятных единицах', '-i': 'не место, а число файлов' }, args: ['какой раздел'] }, ({ m }, { has }) => {
+const df = command({ about: 'показывает, сколько места на дисках', flags: { '-h': 'размеры в понятных единицах', '-i': 'не место, а число файлов' }, args: ['какой раздел'] }, ({ m }, { has, rest }) => {
   if (has('-i')) {
     const used = 214_172 + Object.keys(m.disk).length
     return { out: table([['Filesystem', ' Inodes', 'IUsed', 'IFree', 'IUse%', 'Mounted on'], ['/dev/sda1', '2621440', String(used), String(2_621_440 - used), `${Math.ceil((used / 2_621_440) * 100)}%`, '/']], { right: [1, 2, 3, 4] }) }
@@ -437,7 +438,8 @@ const df = command({ about: 'показывает, сколько места н�
     ['tmpfs', size(m.memTotal * 1024 * 102), size(1_126_400), size(m.memTotal * 1024 * 102 - 1_126_400), '1%', '/run'],
     ['/dev/sda1', size(m.diskSize), size(Math.min(used, m.diskSize)), size(free), `${free === 0 ? 100 : Math.min(99, Math.ceil((used / m.diskSize) * 100))}%`, '/'],
   ]
-  return { out: rows.map(([name, all, taken, left, share, place]) => `${name!.padEnd(14)} ${all!.padStart(width)} ${taken!.padStart(width)} ${left!.padStart(width)} ${share!.padStart(4)} ${place}\n`).join('') }
+  // Спросили про папку - отвечает только тот раздел, на котором она лежит.
+  return { out: (rest.length > 0 ? rows.filter(([name]) => name !== 'tmpfs') : rows).map(([name, all, taken, left, share, place]) => `${name!.padEnd(14)} ${all!.padStart(width)} ${taken!.padStart(width)} ${left!.padStart(width)} ${share!.padStart(4)} ${place}\n`).join('') }
 })
 
 const tar = command({ about: 'складывает папку в один файл и достаёт обратно', flags: { '-c': 'сложить', '-x': 'достать', '-t': 'посмотреть, что внутри', '-z': 'со сжатием gzip', '-f': 'имя архива', '-v': 'называть файлы по ходу', '-C': 'в какой папке работать' }, takes: ['-f', '-C'], args: ['что сложить'] }, (ctx, { has, get, rest }) => {

@@ -46,13 +46,13 @@ export const lesson: Lesson = {
   commands: [
     { task: 'Открыть своё расписание', where: 'server', run: ['crontab -e'], note: 'В первый раз спросит, какой открыть редактор. Проще всего `nano`.' },
     { task: 'Посмотреть его, ничего не трогая', where: 'server', run: ['crontab -l'], note: 'Списка ещё нет — ответит `no crontab for deploy`.', open: true },
-    { task: 'Узнать, запускал ли cron задание', where: 'server', run: ['journalctl -u cron -n 20'], note: 'Ищи `CMD` и имя скрипта. Такая строка говорит о запуске, а не об успехе. Нет её — cron ничего и не запускал.', open: true },
-    { task: 'Проверить скрипт в таком же бедном окружении', where: 'server', run: ["env -i HOME=\"$HOME\" /bin/sh -c '/usr/local/bin/backup.sh'"], note: 'Ни одной твоей переменной он не получит. Упал здесь — упал бы и ночью.' },
+    { task: 'Узнать, запускал ли cron задание', where: 'server', run: ['journalctl -u cron --since today -g CMD'], note: 'По строке на каждый запуск за сегодня: ищи своё время и имя скрипта. Такая строка говорит о запуске, а не об успехе. `-- No entries --` — cron сегодня ничего не запускал.', open: true },
+    { task: 'Проверить скрипт в таком же бедном окружении', where: 'server', run: ["env -i HOME=\"$HOME\" /bin/sh -c '/usr/local/bin/backup.sh'"], note: 'Ни одной твоей переменной он не получит. Упал здесь — скорее всего, упадёт и ночью.' },
     { task: 'Посмотреть таймеры systemd', where: 'server', run: ['systemctl list-timers'], note: '`NEXT` — когда сработает, `LAST` — когда срабатывал.' },
   ],
   mistakes: [
     { see: 'Руками скрипт работает, а ночью нет', because: 'Твоих переменных и путей у cron нет: `.bashrc` он не читает.', fix: 'Подключи настройки в самом скрипте, пути напиши целиком и проверь его через `env -i`.' },
-    { see: 'В журнале `(deploy) CMD (/usr/local/bin/backup.sh)`, а копии нет и причины не видно', because: 'Ответ скрипта ушёл письмом в никуда. Рядом может стоять `No MTA installed, discarding output`.', fix: 'Допиши к строке `>> /home/deploy/backup.log 2>&1` и загляни туда утром.' },
+    { see: 'В журнале `(deploy) CMD (/usr/local/bin/backup.sh)`, а копии нет и причины не видно', because: 'Ответ скрипта ушёл письмом в никуда. Рядом может стоять `No MTA installed, discarding output`: почтовой программы нет, ответ выброшен.', fix: 'Допиши к строке `>> /home/deploy/backup.log 2>&1` и загляни туда утром.' },
     { see: 'Команда с `date +%F` прямо в расписании обрывается на полуслове', because: 'Знак `%` в crontab значит конец строки.', fix: 'Пиши `date +\\%F`, а лучше перенеси дату в скрипт: там это обычный знак.' },
     { see: 'За час набралось двенадцать одинаковых процессов', because: 'Скрипт запускают каждые пять минут, а работает он дольше. cron не смотрит, кончился ли прошлый раз.', fix: '`flock -n /tmp/sync.lock /usr/local/bin/sync.sh`: второй запуск увидит замок и сразу выйдет.' },
   ],

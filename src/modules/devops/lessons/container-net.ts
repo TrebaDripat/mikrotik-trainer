@@ -3,7 +3,7 @@ import type { Lesson } from '@/modules/path/types'
 export const lesson: Lesson = {
   id: 'container-net',
   situation: 'Илья перенёс магазин в контейнеры, а настройки взял со своего ноутбука. База запущена, api запущен, а в журнале одно и то же: `connection to server at "localhost" (127.0.0.1), port 5432 failed: Connection refused`.',
-  short: 'У каждого контейнера своя сеть, и [[localhost]] в нём — это он сам. Базы внутри api нет, вот никто и не отвечает. Соседа зовут по имени: `db:5432`. Работает это, если оба живут в одной сети, которую завели для них.',
+  short: 'Контейнеру отгорожен свой угол сети, и [[localhost]] в нём — это он сам, а не сервер. Базы внутри api нет, вот никто и не отвечает. Соседа зовут по имени: `db:5432`. Работает это, если оба живут в одной сети, которую завели для них.',
   what: [
     'Слово «дома» у каждого значит своё. Сказал Илья — его дом, сказала Марина — её. `localhost` устроен так же: это «я сам». На ноутбуке обе программы жили на одном компьютере, и слово годилось обеим. После переезда у каждой свой угол, а в нём свой `localhost`.',
     'Чтобы контейнеры могли говорить, Docker заводит внутри сервера маленькую [[network|сеть]]. Каждый получает в ней свой адрес, например 172.18.0.3. С улицы эту сеть не видно.',
@@ -44,12 +44,12 @@ export const lesson: Lesson = {
       run: ['docker network create shop', 'docker run -d --name db --network shop --env-file .env.db -v db-data:/var/lib/postgresql postgres:18', 'docker run -d --name api --network shop --env-file .env.api registry.shop.example/api:1.4.2'],
       note: 'Порт у базы не пробрасываем: api дойдёт и так, а чужим она не видна.',
     },
-    { task: 'Спросить имя изнутри контейнера', where: 'server', run: ['docker exec api getent hosts db'], note: 'Пришёл адрес и имя — сосед найден. Пустота — общей сети у них нет.' },
+    { task: 'Спросить имя изнутри контейнера', where: 'server', run: ['docker exec api getent hosts db'], note: 'Пришёл адрес и имя — сосед найден. Пустота — они в разных сетях или в сети по умолчанию.' },
     { task: 'Посмотреть, кто живёт в сети', where: 'server', run: ['docker network inspect shop'], note: 'Ищи раздел `Containers`: там имена и адреса.' },
-    { task: 'Поселить работающий контейнер ещё в одну сеть', where: 'server', run: ['docker network connect shop api'], note: 'Перезапускать его не нужно.' },
+    { task: 'Поселить работающий контейнер ещё в одну сеть', where: 'server', run: ['docker network create front', 'docker network connect front api'], note: 'Теперь api живёт в двух сетях: витрина из `front` дозовётся его, но не базу. Перезапускать его не нужно.' },
   ],
   mistakes: [
-    { see: '`connection to server at "localhost" (127.0.0.1), port 5432 failed: Connection refused`', because: 'api ищет базу внутри самого себя.', fix: 'Поменяй в настройках `localhost` на `db` и создай контейнер заново: переменные он получает один раз, при запуске.' },
+    { see: '`connection to server at "localhost" (127.0.0.1), port 5432 failed: Connection refused`', because: 'api ищет базу внутри самого себя.', fix: 'Поменяй в настройках `localhost` на `db` и создай контейнер заново: переменные он получает один раз, при создании.' },
     { see: '`could not translate host name "db" to address: Name or service not known`', because: 'Оба живут в сети по умолчанию или в разных сетях.', fix: '`docker network create shop`, и запусти обоих с ключом `--network shop`.' },
     { see: 'Имя находится, а в ответ `Connection refused`', because: 'Взяли порт из левой части `-p`: базу пробросили как `5433:5432` и ищут на 5433.', fix: 'Между контейнерами порт всегда настоящий: `db:5432`. Если он и так верный, подожди несколько секунд: база могла ещё не проснуться.' },
     { see: 'Базу обновили, и api её потерял', because: 'В настройках стоит адрес, а новый контейнер получил другой.', fix: 'Пиши имя, а не адрес.' },

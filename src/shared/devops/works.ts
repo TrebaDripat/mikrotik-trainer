@@ -64,7 +64,7 @@ export const WORKS = [
   // ---------- конвейер ----------
   { id: 'image-fast', place: 'delivery', kind: 'learn', level: 'containers', title: 'Сборка за секунды', result: 'Переставишь строки Dockerfile так, чтобы правка кода не качала всё заново.' },
   { id: 'image-slim', place: 'delivery', kind: 'learn', level: 'containers', title: 'Лёгкий образ', result: 'Уберёшь из образа всё, что нужно только при сборке.' },
-  { id: 'pipeline-catch', place: 'delivery', kind: 'learn', level: 'delivery', title: 'Поймать до покупателей', result: 'Соберёшь конвейер, мимо которого не пройдёт ни одна плохая правка.' },
+  { id: 'pipeline-catch', place: 'delivery', kind: 'learn', level: 'delivery', title: 'Поймать до покупателей', result: 'Соберёшь конвейер, который ловит плохие правки раньше покупателей.' },
   { id: 'rollout-zero', place: 'delivery', kind: 'learn', level: 'delivery', title: 'Обновить без единой ошибки', result: 'Выкатишь новую версию так, что покупатели ничего не заметят.' },
   { id: 'rollout-canary', place: 'delivery', kind: 'learn', level: 'delivery', title: 'Канарейка спасает магазин', result: 'Плохую версию увидит один покупатель из двадцати, а не все.' },
   { id: 'infra-first', place: 'delivery', kind: 'learn', level: 'iac', title: 'Облако из текста', result: 'Опишешь сервер, базу и сеть и поднимешь их через plan и apply.' },

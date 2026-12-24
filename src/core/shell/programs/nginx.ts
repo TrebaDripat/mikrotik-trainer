@@ -22,6 +22,8 @@ export interface Site {
 
 export const NGINX_CONF = '/etc/nginx/nginx.conf'
 const SITES = '/etc/nginx/sites-enabled'
+/** Отсюда берутся только файлы *.conf. */
+const PARTS = '/etc/nginx/conf.d'
 
 /** Сколько слов ждёт директива: от и до. Неизвестная директива - ошибка, как у настоящего nginx. */
 const KNOWN: Record<string, [number, number]> = {
@@ -102,8 +104,8 @@ export function readSites(m: Machine): Site[] | string {
     if (isError(main)) return `open() "${NGINX_CONF}" failed (2: No such file or directory)`
     parse(textOf(m, NGINX_CONF), NGINX_CONF)
     const sites: Site[] = []
-    for (const name of childrenOf(m.disk, SITES)) {
-      const path = `${SITES}/${name}`
+    const parts = childrenOf(m.disk, PARTS).filter((name) => name.endsWith('.conf'))
+    for (const path of [...parts.map((name) => `${PARTS}/${name}`), ...childrenOf(m.disk, SITES).map((name) => `${SITES}/${name}`)]) {
       if (isError(find(m, path, 'root'))) return `open() "${path}" failed (2: No such file or directory) in ${NGINX_CONF}:60`
       for (const { body = [], name: kind } of parse(textOf(m, path), path)) {
         if (kind !== 'server') continue

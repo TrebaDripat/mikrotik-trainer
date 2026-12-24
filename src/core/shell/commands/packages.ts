@@ -209,6 +209,7 @@ const apt: Command = {
     const { m, user, tty, name: called } = ctx
     const [verb, ...names] = opts.rest
     if (!verb) return { out: 'apt 2.7.14 (amd64)\nUsage: apt [options] command\n' }
+    if (verb === 'policy') return { err: 'тренажёр: apt policy здесь нет, установленные версии покажет apt list --installed\n', code: 1 }
     if (!manual.sub?.[verb] || (called === 'apt-get' && (verb === 'list' || verb === 'search'))) return { err: `E: Invalid operation ${verb}\n`, code: 100 }
     // В трубе apt всегда предупреждает: его вывод может поменяться в следующей версии.
     const warn = called === 'apt' && !tty ? '\nWARNING: apt does not have a stable CLI interface. Use with caution in scripts.\n\n' : ''

@@ -54,7 +54,7 @@ export default function SshKeys() {
             <Segmented label="Права закрытого ключа" options={[{ value: '600', label: '600' }, { value: '644', label: '644' }]} value={world.mode} onChange={(mode) => change({ mode })} />
           </Thing>
           <Thing icon={KeyRound} name="id_ed25519.pub" about="открытый ключ, копию кладут на сервер" />
-          <Thing icon={FileText} name="known_hosts" about="чей отпечаток">
+          <Thing icon={FileText} name="known_hosts" about="отпечаток сервера">
             <Segmented
               label="Что ноутбук знает о сервере"
               options={[

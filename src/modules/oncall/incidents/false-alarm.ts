@@ -46,8 +46,8 @@ export const incident: Incident = {
     { id: 'disk', of: 'db', value: (t, world) => NORM.disk + (8 * (copying(t, world) ?? 0)) / LASTS, limit: LIMIT.disk },
   ],
   logs: [
-    { service: 'worker', level: 'info', text: 'CRON[2101]: (deploy) CMD (/opt/shop/backup.sh)', from: 0, every: 1440 },
-    { service: 'worker', level: 'info', text: 'CRON[6340]: (deploy) CMD (/opt/shop/backup.sh --if-missing)', from: RETRY, every: 1440 },
+    { service: 'worker', level: 'info', text: 'CRON[2101]: (deploy) CMD (/usr/local/bin/backup.sh)', from: 0, every: 1440 },
+    { service: 'worker', level: 'info', text: 'CRON[6340]: (deploy) CMD (/usr/local/bin/backup.sh --if-missing)', from: RETRY, every: 1440 },
     { service: 'worker', level: 'info', text: '[INFO/ForkPoolWorker-1] Task shop.tasks.send_order_email[1f9d4b20-73ce-4a86-9b05-c6e2a8d7f431] succeeded in 0.37220845300089853s: None', from: -29, every: 5, when: (t, world) => !did(t, world, 'stop') },
     { service: 'db', level: 'info', text: '[62] LOG:  checkpoint starting: time', from: -28, every: 5 },
     { service: 'db', level: 'info', text: '[5120] LOG:  duration: 1912345.120 ms  statement: COPY public.orders (id, customer_id, total, created_at) TO stdout;', from: 33, every: 1440, when: (t, world) => busy(t, world) },
@@ -77,7 +77,7 @@ export const incident: Incident = {
       { text: '`worker` зависает', why: 'Зависший не отпустил бы процессор сам, и письма бы стояли. А они уходят, и через сорок минут всё стихает.' },
       { text: 'На сервере завёлся чужой майнер', why: 'Проверить стоило, подозрение здравое. Но майнер не уходит через сорок минут, а процессор здесь занимают свои `pg_dump` и `gzip`, запущенные по расписанию.' },
       { text: 'Ночью приходит больше людей', why: 'Это самый тихий час: восемь-девять запросов в секунду вместо сорока.' },
-      { text: 'Снимается ночная копия базы', why: 'В 03:00 в журнале строка `CRON` и `/opt/shop/backup.sh`. Копию сорок минут сжимают, процессор занят, и никому от этого не хуже.' },
+      { text: 'Снимается ночная копия базы', why: 'В 03:00 в журнале строка `CRON` и `/usr/local/bin/backup.sh`. Копию сорок минут сжимают, процессор занят, и никому от этого не хуже.' },
     ],
     right: 3,
   },
@@ -97,7 +97,7 @@ export const incident: Incident = {
     path: [
       'Начни с людей: ошибок нет, ответы быстрые, письма уходят. Никому не больно, значит, спешить некуда.',
       'Посмотри на время: пять ночей, одна и та же минута. Так работает расписание, а не поломка.',
-      'Найди его: `crontab -l` на сервере `worker`, строка `0 3 * * * /opt/shop/backup.sh`.',
+      'Найди его: `crontab -l` на сервере `worker`, строка `0 3 * * * /usr/local/bin/backup.sh`.',
       'Кто занял процессор, покажет `top`: сверху `gzip` и `pg_dump`.',
     ],
     lesson: 'alerts',

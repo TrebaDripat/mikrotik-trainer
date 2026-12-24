@@ -18,7 +18,7 @@ function Chart({ threshold }: { threshold: number }) {
         {TROUBLES.map(({ from, to }) => (
           <rect key={from} x={from} width={to - from} y="0" height={TOP} className="fill-wan-soft" />
         ))}
-        {NIGHT.map((value, minute) => value > threshold && <rect key={minute} x={minute - 0.5} width="1" y={TOP - value} height={value - threshold} className="fill-bad/35" />)}
+        {NIGHT.map((value, minute) => value > threshold && <rect key={minute} x={minute - 0.5} width="1" y={TOP - value} height={value - threshold} className="fill-bad/15" />)}
         <polyline points={LINE} fill="none" className="stroke-ink" strokeWidth="2" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
         <line x1="0" x2={MINUTES - 1} y1={TOP - threshold} y2={TOP - threshold} className="stroke-bad" strokeWidth="2" strokeDasharray="6 4" vectorEffect="non-scaling-stroke" />
       </svg>
@@ -92,6 +92,7 @@ export default function AlertThreshold() {
         <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm text-ink-2">
           <Key mark={<span aria-hidden className="size-4 rounded-sm bg-wan-soft ring-1 ring-wan/40 ring-inset" />} text="покупателям плохо" />
           <Key mark={<span aria-hidden className="h-3 w-5 rounded-sm bg-bad/35" />} text="ждём выдержку" />
+          <Key mark={<span aria-hidden className="h-3 w-5 rounded-sm bg-bad" />} text="тревога горит" />
           <Key mark={<CallMark real />} text="звонок по делу" />
           <Key mark={<CallMark real={false} />} text="звонок зря" />
         </ul>

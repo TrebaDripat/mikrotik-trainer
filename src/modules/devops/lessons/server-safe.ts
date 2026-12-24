@@ -75,7 +75,7 @@ export const lesson: Lesson = {
   commands: [
     { task: 'Что сервер показывает наружу', where: 'server', run: ['sudo ss -tulpn'], note: 'Про каждую строку с `0.0.0.0`, `*` или `[::]` спроси себя: это правда нужно людям снаружи?', open: true },
     { task: 'Кто стучится во вход', where: 'server', run: ['sudo journalctl -u ssh -n 20'], note: '`Failed password` — не угадали. `Accepted` — кто-то вошёл: проверь, что это ты.' },
-    { task: 'Включить экран и не отрезать себя', where: 'server', run: ['sudo ufw allow OpenSSH', 'sudo ufw allow 80,443/tcp', 'sudo ufw enable'], note: 'Порядок важен. Чего нет в списке, экран молча выбрасывает, поэтому вход разрешают до включения. `OpenSSH` здесь значит порт 22: вход на другом — впиши его номер.' },
+    { task: 'Включить экран и не отрезать себя', where: 'server', run: ['sudo ufw allow OpenSSH', 'sudo ufw allow 80,443/tcp', 'sudo ufw enable'], note: 'Порядок важен. Чего нет в списке, экран молча выбрасывает, поэтому вход разрешают до включения. `OpenSSH` здесь значит порт 22. Если вход на другом порту, впиши его номер. На вопрос про `ssh connections` отвечай `y`.' },
     { task: 'Какая настройка входа действует на самом деле', where: 'server', run: ['sudo sshd -T | grep -i passwordauthentication'], note: 'Нужен ответ `passwordauthentication no`. Это итог, даже если один файл спорит с другим.' },
   ],
   mistakes: [

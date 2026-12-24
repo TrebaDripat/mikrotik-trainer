@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { motion } from 'framer-motion'
 import { Bot, TriangleAlert, User } from 'lucide-react'
 import { cx } from '@/shared/cx'
+import { plural } from '@/shared/plural'
 import { Button, Segmented } from '@/shared/ui'
 import { FOR_ROBOT, LONGEST, span, told, trip, type Row, type StepId } from './logic'
 
@@ -84,7 +85,7 @@ export default function ReleaseLine() {
                 {danger && (
                   <p className="flex gap-1.5 text-[14px] leading-snug font-medium text-bad">
                     <TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />
-                    Чаще всего ошибаются здесь: {row.slip}
+                    {row.acts} {plural(row.acts, 'действие', 'действия', 'действий')} руками, тут и ошибаются: {row.slip}
                   </p>
                 )}
               </div>

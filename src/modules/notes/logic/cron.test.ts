@@ -87,8 +87,8 @@ describe('ошибки и ловушки', () => {
   })
 
   it('строку crontab берёт целиком, вместе с командой и коротким именем', () => {
-    expect(splitLine('  0 3 * * * /opt/shop/backup.sh >> /var/log/x.log 2>&1')).toEqual(['0', '3', '*', '*', '*'])
-    expect(splitLine('@daily /opt/shop/backup.sh')).toEqual(['0', '0', '*', '*', '*'])
+    expect(splitLine('  0 3 * * * /usr/local/bin/backup.sh >> /var/log/x.log 2>&1')).toEqual(['0', '3', '*', '*', '*'])
+    expect(splitLine('@daily /usr/local/bin/backup.sh')).toEqual(['0', '0', '*', '*', '*'])
     expect(splitLine('*/5')).toBeNull()
   })
 

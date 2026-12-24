@@ -13,7 +13,7 @@ export const TEXTS: Record<FileId, readonly string[]> = {
   'sale.html': ['−10 %', '−15 %', '−20 %', '−25 %', '−30 %', '−35 %'],
 }
 export const FILES = Object.keys(TEXTS) as FileId[]
-export const textAt = (file: FileId, version: number) => TEXTS[file][version % TEXTS[file].length]!
+export const textAt = (file: FileId, version: number) => TEXTS[file][version]!
 
 export interface Snapshot {
   id: string
@@ -59,8 +59,9 @@ const say = (shop: Shop, line: string | null, told: string, change: Partial<Shop
 
 export function edit(shop: Shop, file: FileId): Shop {
   const { work, index } = shop.files[file]
-  const version = (work ?? -1) + 1
-  const told = index !== null && work === index && letters(shop.files[file])[0] !== ' ' ? `\`${file}\` поправили ещё раз, уже после \`git add\`. На полке осталась прежняя версия, поэтому буквы две.` : `Поправили \`${file}\` в папке. Ни индекс, ни история об этом не знают.`
+  // Тексты идут по кругу, и номер вместе с ними: одинаковый текст - всегда одна и та же версия, иначе status нашёл бы разницу там, где её нет.
+  const version = ((work ?? -1) + 1) % TEXTS[file].length
+  const told = version === index ? `Теперь \`${file}\` снова такой же, как на полке. Разницы между ними больше нет.` : index !== null && work === index && letters(shop.files[file])[0] !== ' ' ? `\`${file}\` поправили ещё раз, уже после \`git add\`. На полке осталась прежняя версия, поэтому буквы две.` : `Поправили \`${file}\` в папке. Ни индекс, ни история об этом не знают.`
   return say(shop, null, told, { files: put(shop, file, 'work', version), moved: { files: [file], from: null, to: 'work' } })
 }
 
@@ -78,7 +79,7 @@ export function commit(shop: Shop): Shop {
   const fresh = FILES.some((file) => shop.files[file].index === null && shop.files[file].work !== null)
   if (staged.length === 0) {
     const answer = dirty ? 'no changes added to commit (use "git add" and/or "git commit -a")' : fresh ? 'nothing added to commit but untracked files present (use "git add" to track)' : 'nothing to commit, working tree clean'
-    return say(shop, line, dirty || fresh ? 'Полка пуста, записывать нечего. Правки есть, но только в папке: сначала `git add`.' : 'Записывать нечего: во всех трёх местах одно и то же.', { out: [answer] })
+    return say(shop, line, dirty || fresh ? 'На полке то же, что в истории, записывать нечего. Правки есть, но только в папке: сначала `git add`.' : 'Записывать нечего: во всех трёх местах одно и то же.', { out: [answer] })
   }
   const files = Object.fromEntries(FILES.map((file) => [file, { ...shop.files[file], head: shop.files[file].index }])) as Shop['files']
   const snapshot: Snapshot = { id: IDS[shop.commits.length % IDS.length]!, files: Object.fromEntries(FILES.flatMap((file) => (files[file].head === null ? [] : [[file, files[file].head]]))) }

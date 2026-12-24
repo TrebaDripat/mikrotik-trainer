@@ -49,6 +49,9 @@ export function request(m: Machine, ip: string, ask: Required<Omit<Ask, 'from'>>
 
 const REASON: Record<number, string> = { 200: 'OK', 201: 'Created', 301: 'Moved Permanently', 400: 'Bad Request', 403: 'Forbidden', 404: 'Not Found', 405: 'Method Not Allowed', 500: 'Internal Server Error', 502: 'Bad Gateway', 503: 'Service Unavailable', 504: 'Gateway Timeout' }
 
+/** nginx называет эти два кода по-своему. */
+const NGINX_REASON: Record<number, string> = { 503: 'Service Temporarily Unavailable', 504: 'Gateway Time-out' }
+
 const curlManual: Manual = {
   about: 'открывает адрес прямо из терминала, как браузер без картинок',
   flags: { '-I': 'только заголовки ответа', '-i': 'заголовки и сам ответ', '-v': 'рассказать каждый шаг', '-s': 'без таблицы загрузки', '-S': 'но ошибки показывать', '-L': 'идти дальше, если отправили на другой адрес', '-k': 'не проверять сертификат', '-X': 'каким способом: GET, POST', '-o': 'записать ответ в файл', '-w': 'что напечатать в конце: %{http_code} - код ответа', '-H': 'добавить заголовок', '-d': 'отправить эти данные; способ сам станет POST', '-f': 'считать коды 400 и выше ошибкой', '--max-time': 'сколько секунд ждать', '--resolve': 'подсказать адрес для имени' },
@@ -78,6 +81,7 @@ const curl: Command = {
       if (!ip) return fail(6, `Could not resolve host: ${host}`)
       if (opts.has('-v')) err += `* Host ${host}:${port} was resolved.\n*   Trying ${ip}:${port}...\n`
       const door = knock(m, ip, port)
+      if (opts.has('-v') && door !== 'open') err += `* connect to ${ip} port ${port} from ${m.ip} port 41022 failed: Connection ${door === 'refused' ? 'refused' : 'timed out'}\n`
       if (door === 'far' || door === 'timeout') return fail(28, `Failed to connect to ${host} port ${port} after 135000 ms: Couldn't connect to server`)
       if (door === 'refused') return fail(7, `Failed to connect to ${host} port ${port} after 0 ms: Couldn't connect to server`)
       const method = opts.get('-X') ?? (opts.has('-d') ? 'POST' : opts.has('-I') ? 'HEAD' : 'GET')
@@ -90,7 +94,7 @@ const curl: Command = {
         url = answer.location
         continue
       }
-      const headers = [`HTTP/1.1 ${answer.status} ${REASON[answer.status] ?? ''}`, `Server: ${answer.server || 'SimpleHTTP/0.6 Python/3.12.3'}`, `Date: ${new Date(m.now).toUTCString()}`, `Content-Type: ${answer.type}`, `Content-Length: ${new TextEncoder().encode(answer.body).length}`, ...(answer.location ? [`Location: ${answer.location}`] : [])]
+      const headers = [`HTTP/1.1 ${answer.status} ${(answer.server.startsWith('nginx') && NGINX_REASON[answer.status]) || (REASON[answer.status] ?? '')}`, `Server: ${answer.server || 'SimpleHTTP/0.6 Python/3.12.3'}`, `Date: ${new Date(m.now).toUTCString()}`, `Content-Type: ${answer.type}`, `Content-Length: ${new TextEncoder().encode(answer.body).length}`, ...(answer.location ? [`Location: ${answer.location}`] : [])]
       if (opts.has('-v')) err += `* Connected to ${host} (${ip}) port ${port}\n> ${method} ${path} HTTP/1.1\n> Host: ${host}${given ? `:${port}` : ''}\n> User-Agent: curl/8.5.0\n> Accept: */*\n>\n${headers.map((line) => `< ${line}\n`).join('')}<\n* Connection #0 to host ${host} left intact\n`
       if (opts.has('-f') && answer.status >= 400) return fail(22, `The requested URL returned error: ${answer.status}`)
       let out = `${opts.has('-I') || opts.has('-i') ? `${headers.join('\n')}\n\n` : ''}${opts.has('-I') ? '' : answer.body.replaceAll('\r\n', '\n')}`
@@ -104,7 +108,7 @@ const curl: Command = {
         out = ''
       }
       const tail = opts.get('-w')
-      if (tail) out += tail.replaceAll('%{http_code}', String(answer.status)).replaceAll('\\n', '\n')
+      if (tail) out += tail.replaceAll('%{http_code}', String(answer.status)).replaceAll('%{time_total}', '0.012384').replaceAll('\\n', '\n')
       return { m, out: out && !out.endsWith('\n') ? `${out}\n` : out, err }
     }
     return { m, err: `${err}curl: (47) Maximum (50) redirects followed\n`, code: 47 }

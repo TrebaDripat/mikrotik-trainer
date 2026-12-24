@@ -62,9 +62,9 @@ export default function CronClock() {
             </>
           ) : (
             <>
-              <p className="text-[20px] leading-snug font-semibold text-bad">Так cron не поймёт</p>
+              <p className="text-[20px] leading-snug font-semibold text-bad">Так не пишут</p>
               <p className="text-[16px]">
-                <Rich text={`Сохранить расписание не даст, ответит \`${parsed.field.bad}\`. ${parsed.field.hint}`} />
+                <Rich text={parsed.said} />
               </p>
             </>
           )}
@@ -94,7 +94,7 @@ export default function CronClock() {
               </motion.li>
             )
           })}
-          {runs.length === 0 && <li className="py-2 text-ink-2">Ни одного.</li>}
+          {runs.length === 0 && <li className="py-2 text-ink-2">{parsed.ok ? 'Ни одного.' : 'Сначала поправь поле.'}</li>}
         </ol>
       </section>
     </div>

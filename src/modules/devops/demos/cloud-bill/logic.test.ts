@@ -25,6 +25,14 @@ describe('счёт за забытый стенд', () => {
     expect(verdict(stand({ things: ['balancer'] }))).toContain('берёт балансировщик.')
   })
 
+  it('о выключенной машине не говорят, что она тикает', () => {
+    for (const few of [['vm'], ['vm', 'disk']] satisfies ThingId[][]) {
+      expect(topOf(stand({ things: few, days: 1 }))?.id).toBe('vm')
+      expect(verdict(stand({ things: few, days: 1 }))).toContain('счётчик встал')
+      expect(verdict(stand({ things: few, days: 1 }))).not.toContain('тикает')
+    }
+  })
+
   it('шлюз и адрес стоят друг к другу так же, как на странице цен AWS: 0,045 и 0,005', () => {
     expect(thing('nat').perDay / thing('address').perDay).toBeCloseTo(0.045 / 0.005)
   })

@@ -41,7 +41,7 @@ export const lesson: Lesson = {
     { task: 'Узнать, на какой ты ветке', where: 'laptop', run: ['git branch'], note: 'Звёздочка стоит у твоей.' },
     { task: 'Увидеть ветки картинкой', where: 'laptop', run: ['git log --oneline --graph --all'], note: 'В скобках имена веток: они стоят на своих коммитах.' },
     { task: 'Влить ветку в ту, на которой стоишь', where: 'laptop', run: ['git merge price-fix'], note: "`Fast-forward` — метка переехала. `Merge made by the 'ort' strategy.` — появился коммит слияния." },
-    { task: 'Удалить слитую ветку', where: 'laptop', run: ['git branch -d price-fix'], note: 'С маленькой `-d` Git не даст удалить то, что ещё никуда не влито.' },
+    { task: 'Удалить слитую ветку', where: 'laptop', run: ['git branch -d price-fix'], note: 'С маленькой `-d` Git не даст удалить ветку, работа из которой ещё не влита.' },
   ],
   mistakes: [
     { see: '`error: Your local changes to the following files would be overwritten by checkout`', because: 'В папке незаписанные правки, а на другой ветке этот файл другой. Git бережёт твою работу и никуда не идёт.', fix: 'Запиши коммит. Рано записывать — отложи: `git stash`, а вернувшись, `git stash pop`.' },
@@ -65,7 +65,7 @@ export const lesson: Lesson = {
       right: 1,
     },
     {
-      ask: 'В твоей ветке два новых коммита, в `main` за это время ничего. Что сделает `git merge`?',
+      ask: 'В твоей ветке два новых коммита, в `main` за это время ничего. Ты встаёшь на `main` и вливаешь ветку. Что сделает Git?',
       options: [
         { text: 'Соединит ветки третьим коммитом', why: 'Он нужен, когда новое есть с обеих сторон.' },
         { text: 'Спросит, чья версия верная', why: 'Спорить не с кем: `main` не менялась.' },

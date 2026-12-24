@@ -26,7 +26,7 @@ function status(m: Machine, unit: Unit, tty: boolean): string {
   const lines = [
     `${paint(dot)} ${unit.name} - ${descriptionOf(unit)}`,
     `     Loaded: loaded (${unitPath(m, unit.name)}; ${unit.enabled ? 'enabled' : 'disabled'}; preset: enabled)`,
-    `     Active: ${paint(`${WORDS[unit.active]} (${unit.sub})`)}${reason}${unit.active === 'inactive' && unit.since <= m.boot ? '' : ` ${since(m, unit.since)}`}`,
+    `     Active: ${paint(`${WORDS[unit.active]}${unit.active === 'failed' ? '' : ` (${unit.sub})`}`)}${reason}${unit.active === 'inactive' && unit.since <= m.boot ? '' : ` ${since(m, unit.since)}`}`,
   ]
   if (unit.name.endsWith('.timer')) lines.push(...triggerLines(m, unit))
   if (unit.status) lines.push(`    Process: ${m.nextPid - 1} ExecStart=${/ExecStart=(.*)/.exec(unit.loaded)?.[1] ?? ''} (code=exited, status=${unit.status})`, `   Main PID: ${m.nextPid - 1} (code=exited, status=${unit.status})`, '        CPU: 102ms')
@@ -163,6 +163,8 @@ function sinceMoment(m: Machine, text: string): number | null {
     const unit = back[2]!
     return m.now - Number(back[1]) * (unit.startsWith('s') ? 1000 : unit.startsWith('m') ? 60_000 : unit.startsWith('h') ? 3_600_000 : 86_400_000)
   }
+  // Одно время без даты - это сегодня.
+  if (/^\d{1,2}:\d\d(:\d\d)?$/.test(text)) return Date.parse(`${isoDay(m.now)}T${/^\d:/.test(text) ? '0' : ''}${text}Z`)
   if (text === 'today') return Date.parse(`${isoDay(m.now)}T00:00:00Z`)
   if (text === 'yesterday') return Date.parse(`${isoDay(m.now)}T00:00:00Z`) - 86_400_000
   const exact = Date.parse(`${text.trim().replace(' ', 'T')}${/\d\d:\d\d/.test(text) ? '' : 'T00:00'}Z`)

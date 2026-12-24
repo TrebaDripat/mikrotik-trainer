@@ -41,7 +41,7 @@ function Wire({ flow, dir, place }: { flow: Flow; dir: 'right' | 'left' | 'down'
           <span className={cx('absolute size-2.5 rounded-full border-2 border-ok bg-paper', DOT[dir])} />
         </motion.span>
       )}
-      {flow === 'cut' && <X className="absolute top-1/2 left-1/2 size-4.5 -translate-1/2 rounded-full bg-paper text-bad" strokeWidth={3} />}
+      {flow === 'cut' && <X className="absolute top-1/2 left-1/2 size-4.5 -translate-1/2 rounded-full bg-paper text-bad max-[389px]:size-3.5" strokeWidth={3} />}
     </span>
   )
 }
@@ -82,11 +82,11 @@ export default function RequestChain() {
               Включить всё
             </Button>
           </div>
-          <div className="grid grid-cols-[minmax(0,1.25fr)_1rem_minmax(0,1fr)_1rem_minmax(0,1fr)_1rem_minmax(0,1fr)] sm:grid-cols-[minmax(0,1.1fr)_2.25rem_minmax(0,1fr)_2.25rem_minmax(0,1fr)_2.25rem_minmax(0,1fr)]">
+          <div className="grid grid-cols-[minmax(0,1.25fr)_1rem_minmax(0,1fr)_1rem_minmax(0,1fr)_1rem_minmax(0,1fr)] max-[389px]:grid-cols-[minmax(0,1.15fr)_0.75rem_minmax(0,1fr)_0.75rem_minmax(0,1fr)_0.75rem_minmax(0,1fr)] sm:grid-cols-[minmax(0,1.1fr)_2.25rem_minmax(0,1fr)_2.25rem_minmax(0,1fr)_2.25rem_minmax(0,1fr)]">
             <div className="col-start-1 row-span-3 row-start-1 flex min-w-0 flex-col items-center justify-between rounded-lg border-2 border-wan bg-wan-soft py-4 text-center">
               <span>
                 <User aria-hidden className="mx-auto size-6 text-wan" strokeWidth={1.9} />
-                <span className="mt-1 block text-[13px] font-semibold sm:text-[14px]">Покупатель</span>
+                <span className="mt-1 block text-[13px] font-semibold sm:text-[14px]">{'Покупа\u00ADтель'}</span>
               </span>
               <span className={cx('text-[13px] leading-tight', flows['worker-buyer'] === 'live' ? 'text-ink' : 'text-ink-3')}>
                 <MailCheck aria-hidden className="mx-auto mb-1 size-5.5" strokeWidth={1.9} />

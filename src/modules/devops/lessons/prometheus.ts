@@ -85,7 +85,7 @@ export const lesson: Lesson = {
       where: 'file',
       title: '/etc/prometheus/prometheus.yml',
       run: ['global:', '  scrape_interval: 15s', '', 'scrape_configs:', '  - job_name: api', '    static_configs:', "      - targets: ['127.0.0.1:8080']", '  - job_name: node', '    static_configs:', "      - targets: ['127.0.0.1:9100']"],
-      note: 'Без `scrape_interval` обход идёт раз в минуту. На порту 9100 сидит `node_exporter`: он рассказывает о самом сервере — диск, память, процессор. Живёт Prometheus на другой машине — вместо `127.0.0.1` пишут адрес этой.',
+      note: 'Без `scrape_interval` обход идёт раз в минуту. На порту 9100 сидит `node_exporter`: он рассказывает о самом сервере — диск, память, процессор. Живёт Prometheus на другой машине — вместо `127.0.0.1` пишут адрес этой. Наружу порты 9090 и 9100 не открывай: пароля на них нет.',
     },
     { task: 'Проверить файл, прежде чем его перечитают', where: 'server', run: ['promtool check config /etc/prometheus/prometheus.yml'], note: 'Один лишний пробел в [[yaml]], и новые настройки не примут. Лучше узнать об этом здесь.' },
     { task: 'Узнать, до кого он достучался', where: 'server', run: ["curl -s 'http://127.0.0.1:9090/api/v1/query?query=up'"], note: 'По записи на каждую программу: `"1"` в конце — ответила, `"0"` — нет.' },

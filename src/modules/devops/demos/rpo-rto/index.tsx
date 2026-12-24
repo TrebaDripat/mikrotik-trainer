@@ -21,7 +21,8 @@ function Timeline({ every, crash, now }: { every: EveryId; crash: number; now: O
   ]
   return (
     <div aria-hidden>
-      <div className="relative h-6">
+      {/* На телефоне подпись стоит строкой выше: рядом с последней копией её значок сошёл бы за ещё одну. */}
+      <div className="relative h-11 min-[560px]:h-6">
         <span className="absolute top-0 right-0 flex items-center gap-1.5 text-sm text-ink-2">
           <span className="h-3 w-1.5 rounded-sm bg-guest" />
           копия базы

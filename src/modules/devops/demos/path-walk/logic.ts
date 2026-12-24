@@ -51,11 +51,11 @@ export function resolve(cwd: string, word: string): string {
 
 export interface Walk {
   cwd: string
-  /** Прошлая папка, для cd -. */
-  old: string
+  /** Прошлая папка, для cd -. null - после входа ещё никуда не ходили. */
+  old: string | null
   log: { at: string; line: string; out: string }[]
 }
-export const START: Walk = { cwd: HOME, old: HOME, log: [{ at: HOME, line: 'pwd', out: HOME }] }
+export const START: Walk = { cwd: HOME, old: null, log: [{ at: HOME, line: 'pwd', out: HOME }] }
 
 export const promptOf = (cwd: string) => `${SHOP.server.user}@${SHOP.server.name}:${cwd === HOME ? '~' : cwd}$`
 
@@ -82,7 +82,8 @@ export function run(walk: Walk, typed: string): Walk {
 
   if (words.length > 1) return say('-bash: cd: too many arguments')
   const word = words[0] ?? '~'
-  const path = word === '-' ? walk.old : resolve(walk.cwd, word)
+  if (word === '-' && walk.old === null) return say('-bash: cd: OLDPWD not set')
+  const path = word === '-' ? walk.old! : resolve(walk.cwd, word)
   const found = find(SERVER, path, SERVER.user)
   const fail = (text: string) => say(`-bash: cd: ${word}: ${text}`)
   if (isError(found)) return fail(FS_TEXT[found])

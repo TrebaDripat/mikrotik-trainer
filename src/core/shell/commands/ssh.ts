@@ -1,7 +1,7 @@
 import type { Manual } from '@/shared/bench/types'
 import { randomFrom } from '@/shared/random'
 import { isResult, notHere, parseArgs } from '../args'
-import { absolute, exists, FS_TEXT, homeOf, isError, makeDir, parentOf, patchNode, readFile, writeFile } from '../fs'
+import { absolute, exists, FS_TEXT, homeOf, isError, makeDir, parentOf, patchNode, readFile, textOf, writeFile } from '../fs'
 import type { Command, Ctx, Result } from '../types'
 import { commands as cluster } from './kubectl'
 
@@ -90,4 +90,20 @@ const ssh: Command = {
   },
 }
 
-export const commands: Record<string, Command> = { ssh, 'ssh-keygen': keygen }
+const KNOWN = /^(Include|Port|PermitRootLogin|PasswordAuthentication|KbdInteractiveAuthentication|PubkeyAuthentication|UsePAM|AllowUsers|X11Forwarding|MaxAuthTries|PrintMotd|AcceptEnv|Subsystem|ListenAddress|ClientAliveInterval)$/i
+const CONFIG = '/etc/ssh/sshd_config'
+
+const sshd: Command = {
+  manual: { about: 'сама служба входа; руками её зовут, чтобы проверить настройки', flags: { '-t': 'проверить файл настроек: молчит, если всё верно', '-T': 'показать, что действует на самом деле' } },
+  run: ({ m, args: [flag], user }) => {
+    if (user !== 'root') return { err: 'sshd: no hostkeys available -- exiting.\n', code: 1 }
+    const lines = textOf(m, CONFIG).split('\n').map((line, index) => ({ words: line.replace(/#.*/, '').trim().split(/\s+/), number: index + 1 })).filter(({ words }) => words[0])
+    const bad = lines.find(({ words }) => !KNOWN.test(words[0]!))
+    if (bad) return { err: `${CONFIG}: line ${bad.number}: Bad configuration option: ${bad.words[0]}\n${CONFIG}: terminating, 1 bad configuration options\n`, code: 255 }
+    if (flag === '-t') return {}
+    if (flag !== '-T') return notHere('sshd здесь только проверяет настройки: sudo sshd -t или sudo sshd -T')
+    return { out: lines.filter(({ words }) => words[0] !== 'Include').map(({ words }) => `${words.join(' ').toLowerCase().replace('prohibit-password', 'without-password')}\n`).join('') }
+  },
+}
+
+export const commands: Record<string, Command> = { ssh, sshd, 'ssh-keygen': keygen }

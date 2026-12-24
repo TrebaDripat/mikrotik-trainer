@@ -98,7 +98,7 @@ export function killProc(m: Machine, pid: number, signal: 'TERM' | 'KILL'): Mach
   const next: Machine = { ...m, procs: m.procs.filter((item) => item.pid !== pid && item.ppid !== pid) }
   const unit = proc.unit ? unitOf(next, proc.unit) : null
   if (!unit) return next
-  const said = log(next, unit.name, 'systemd[1]', [`${unit.name}: Main process exited, code=killed, status=${signal === 'KILL' ? '9/KILL' : '15/TERM'}`, ...(signal === 'KILL' ? [`${unit.name}: Failed with result 'signal'.`] : [`${unit.name}: Deactivated successfully.`])], signal === 'KILL' ? 'warning' : 'info')
+  const said = log(next, unit.name, 'systemd[1]', signal === 'KILL' ? [`${unit.name}: Main process exited, code=killed, status=9/KILL`, `${unit.name}: Failed with result 'signal'.`] : [`${unit.name}: Deactivated successfully.`], signal === 'KILL' ? 'warning' : 'info')
   const down = putUnit(said, { ...unit, active: signal === 'KILL' ? 'failed' : 'inactive', sub: signal === 'KILL' ? 'failed' : 'dead', pid: null, since: m.now, running: undefined })
   const restart = parseUnit(unit.loaded).Service?.Restart?.at(-1) ?? 'no'
   // SIGTERM - это вежливая просьба, такой выход провалом не считается; on-failure поднимает только упавших.

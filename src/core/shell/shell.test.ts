@@ -138,3 +138,20 @@ it('стыки: замены через «;», опустошённый файл
   expect(saved.out).toMatch(/\[main [0-9a-f]{7}\] Второй/)
   expect(type(kubeLaptop({ cluster: shopCluster() }), 'curl -s -o /dev/null -w %{http_code} https://shop.example').out).toBe('200\n')
 })
+
+it('мелочи, по которым узнают настоящий сервер', () => {
+  expect(type(server, 'cd -').out).toBe('-bash: cd: OLDPWD not set\n')
+  expect(type(server, 'ls -ld /home /var/log').out).toMatch(/root root .*\/home\n.*root root .*\/var\/log\n/)
+  expect(type(server, 'df -h /').out).not.toContain('tmpfs')
+  expect(type(server, 'sudo sshd -t')).toMatchObject({ out: '', code: 0 })
+  expect(type(server, 'uname -r').out).toMatch(/generic/)
+  expect(type(server, 'grep -rln 8080 /etc/nginx').out).toBe('/etc/nginx/sites-available/shop\n')
+  expect(type(server, 'for f in *; do echo $f; done').out).toContain('тренажёр:')
+  const down = startUnit(stopUnit(patchFile(server, '/etc/shop/app.env', () => 'PORT=8080\n'), 'shop-api').m, 'shop-api').m
+  expect(type(down, 'systemctl status shop-api').out).toMatch(/Active: failed \(Result: exit-code\) since/)
+  const said = down.journal.filter((line) => line.unit === 'shop-api.service').map((line) => line.text)
+  expect(said.at(-4)).toContain('restart counter is at 5')
+  expect(said.indexOf("KeyError: 'DATABASE_URL'")).toBeGreaterThan(said.lastIndexOf('Stopped shop-api.service - Shop API.') + 1)
+  const site = withFiles(server, { '/etc/nginx/conf.d/extra.conf': 'server { listen 81; }' })
+  expect(type(site, 'sudo systemctl reload nginx', 'curl -s -o /dev/null -w %{http_code} http://localhost:81').out).toBe('404\n')
+})

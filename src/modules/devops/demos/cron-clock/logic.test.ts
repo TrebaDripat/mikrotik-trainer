@@ -46,9 +46,23 @@ describe('расписание cron', () => {
 
   it('отказывается от того же, от чего отказывается crontab', () => {
     expect([bad('60 3 * * *'), bad('0 24 * * *'), bad('0 0 0 * *'), bad('0 0 * 13 *'), bad('0 0 * * 8')]).toEqual(['bad minute', 'bad hour', 'bad day-of-month', 'bad month', 'bad day-of-week'])
-    expect([bad('5/15 * * * *'), bad('*/0 * * * *'), bad(' 3 * * *'), bad('10-5 * * * *')]).toEqual(Array(4).fill('bad minute'))
     expect(at('0 9 * * mon-fri').weekday.values).toEqual([1, 2, 3, 4, 5])
     expect(at('0 9 * * 7').weekday.values).toEqual([0])
+  })
+
+  it('о спорных записях говорит, как надо, и ответ crontab не выдумывает', () => {
+    const said = (line: string) => {
+      const parsed = parse(line.split(' '))
+      return parsed.ok ? '' : parsed.said
+    }
+    expect(said('60 3 * * *')).toContain('ответит `bad minute`')
+    expect(said('5/15 * * * *')).toContain('`5-59/15`')
+    expect(said('0 22-6 * * *')).toContain('`22-23,0-6`')
+    expect(said(' 3 * * *')).toContain('сдвинутся')
+    expect(said('*/0 * * * *')).toContain('Нулевого шага')
+    for (const line of ['5/15 * * * *', '0 22-6 * * *', ' 3 * * *', '*/0 * * * *']) expect(said(line)).not.toContain('bad')
+    // Советы и сами обязаны читаться.
+    expect([said('5-59/15 * * * *'), said('0 22-23,0-6 * * *')]).toEqual(['', ''])
   })
 
   it('предупреждает о ловушках', () => {
@@ -57,5 +71,9 @@ describe('расписание cron', () => {
     expect(say('0 0 13 * 5')).toContain('любого из двух')
     expect(say('0 0 30 2 *')).toContain('никогда')
     expect(say('*/7 * * * *')).toContain('пауза будет 4 минуты, а не 7')
+    expect(say('*/40 * * * *')).toContain('пауза будет 20 минут, а не 40')
+    expect(say('*/7 3 * * *')).not.toContain('пауза')
+    expect(say('0 0 31 * *')).toContain('не в каждом месяце')
+    expect(say('0 0 31 12 *')).not.toContain('не в каждом месяце')
   })
 })

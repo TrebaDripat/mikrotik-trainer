@@ -130,12 +130,14 @@ function Back({ world }: { world: World }) {
   const { icon: Icon, className } = LOOK[back.health.state]
   const text = back.health.state === 'fine' ? 'можно' : back.health.state === 'blind' ? `можно, но ${without(back.health.lost)} не будет примечания` : 'нельзя, она упадёт'
   return (
-    <p className="flex flex-wrap items-center gap-x-2">
-      <Icon aria-hidden className={cx('size-4.5 shrink-0', className)} strokeWidth={2.5} />
-      <span>
-        Вернуться на <b className="font-semibold">{back.version}</b>: <b className={cx('font-semibold', className)}>{text}</b>
+    <p className="flex gap-2">
+      <Icon aria-hidden className={cx('mt-1 size-4.5 shrink-0', className)} strokeWidth={2.5} />
+      <span className="flex min-w-0 flex-wrap items-baseline gap-x-2">
+        <span>
+          Вернуться на <b className="font-semibold">{back.version}</b>: <b className={cx('font-semibold', className)}>{text}</b>
+        </span>
+        {back.health.state === 'broken' && <span className="font-mono text-[14px] [overflow-wrap:anywhere] text-ink-2">{back.health.error}</span>}
       </span>
-      {back.health.state === 'broken' && <span className="font-mono text-[14px] [overflow-wrap:anywhere] text-ink-2">{back.health.error}</span>}
     </p>
   )
 }

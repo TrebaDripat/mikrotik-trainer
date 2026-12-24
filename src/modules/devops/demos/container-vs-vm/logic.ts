@@ -42,7 +42,7 @@ export const rowsOf = (way: Way, count: number): number[] =>
 export const isTaken = (way: Way, row: number) => way === 'container' || row === 0
 
 export function told({ count, last }: State): string {
-  if (last === 'start') return 'На обоих серверах по три программы. Слева каждая привезла с собой целую систему, справа все пользуются той, что уже есть.'
+  if (last === 'start') return 'На обоих серверах по три программы. Слева каждая привезла с собой целую систему, справа все работают на ядре сервера.'
   if (last === 'hack') return 'Злодей пробрался из первой программы в ядро. Слева оно у каждой машины своё, и ему досталась одна. Справа ядро общее, теперь у него весь сервер.'
   if (count.vm === room('vm') && count.container === room('container')) return `${room('vm')} программ против ${room('container')} на одинаковых серверах. Чем тяжелее сама программа, тем меньше эта разница: лишняя система весит столько же.`
   const { way } = last

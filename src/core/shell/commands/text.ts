@@ -67,11 +67,12 @@ function pattern(text: string, opts: Opts): RegExp | null {
   }
 }
 
-function walk(m: Machine, path: string, shown: string, user: string): string[] {
+/** Файлы внутри папки. По ссылкам заходит только -R, с -r они пропускаются. */
+function walk(m: Machine, path: string, shown: string, user: string, links: boolean): string[] {
   const found = find(m, path, user)
   if (isError(found)) return []
   if (found.node.kind !== 'dir') return [shown]
-  return childrenOf(m.disk, found.path).flatMap((name) => walk(m, join(found.path, name), `${shown.replace(/\/$/, '')}/${name}`, user))
+  return childrenOf(m.disk, found.path).flatMap((name) => (!links && m.disk[join(found.path, name)]?.kind === 'link' ? [] : walk(m, join(found.path, name), `${shown.replace(/\/$/, '')}/${name}`, user, links)))
 }
 
 const grep = command(
@@ -88,7 +89,7 @@ const grep = command(
     if (!rule) return { err: `grep: Invalid regular expression\n`, code: 2 }
     const deep = opts.has('-r', '-R')
     let err = ''
-    const files = deep ? (targets.length > 0 ? targets : ['.']).flatMap((target) => walk(ctx.m, target, target, ctx.user)) : targets
+    const files = deep ? (targets.length > 0 ? targets : ['.']).flatMap((target) => walk(ctx.m, target, target, ctx.user, opts.has('-R'))) : targets
     const list: { file: string; text: string }[] = []
     if (files.length === 0 && !deep) list.push({ file: '', text: ctx.stdin ?? '' })
     for (const file of files) {

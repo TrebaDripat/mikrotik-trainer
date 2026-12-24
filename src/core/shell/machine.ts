@@ -53,6 +53,7 @@ http {
     access_log /var/log/nginx/access.log;
     error_log /var/log/nginx/error.log;
     gzip on;
+    include /etc/nginx/conf.d/*.conf;
     include /etc/nginx/sites-enabled/*;
 }
 `
@@ -88,6 +89,7 @@ const unitText = { mode: 0o644, days: 60 }
 /** Что кладёт на диск пакет nginx. Сайты в него не входят. */
 export const NGINX_FILES: Record<string, Entry> = {
   '/etc/nginx/nginx.conf': text(NGINX_MAIN, { days: 90 }),
+  '/etc/nginx/conf.d': folder({ days: 90 }),
   '/etc/nginx/mime.types': text('types { text/html html; }\n', { days: 90 }),
   '/etc/nginx/sites-available': folder({ days: 90 }),
   '/etc/nginx/sites-enabled': folder({ days: 90 }),
@@ -155,7 +157,7 @@ const BLANK: Machine = {
   ip: SHOP.server.ip,
   user: 'deploy',
   cwd: '/home/deploy',
-  oldCwd: '/home/deploy',
+  oldCwd: '',
   vars: {},
   exported: [],
   now: START,
@@ -260,7 +262,7 @@ export function shopServer(): Machine {
     '/home/deploy/releases': folder({ owner: 'deploy', days: 12 }),
     '/opt/shop/app.py': text(APP_PY(SHOP.versions.now), { owner: 'shop', days: 12 }),
     '/opt/shop/worker.py': text('import os\nfrom shop.mail import run\n\nVERSION = "1.4.2"\nDATABASE_URL = os.environ["DATABASE_URL"]\n\nrun(DATABASE_URL)\n', { owner: 'shop', days: 12 }),
-    '/opt/shop/requirements.txt': text('psycopg==3.2.10\nredis==6.4.0\n', { owner: 'shop', days: 12 }),
+    '/opt/shop/requirements.txt': text('psycopg[binary]==3.2.10\nredis==6.4.0\n', { owner: 'shop', days: 12 }),
     '/opt/shop/shop': folder({ owner: 'shop', days: 12 }),
     '/srv/backups': folder({ owner: 'deploy', days: 1 }),
     '/usr/lib/postgresql/16/bin/postgres': text('', { mode: 0o755, days: 60 }),
@@ -283,7 +285,7 @@ export function laptop(): Machine {
     ip: '192.168.88.10',
     user: 'dev',
     cwd: '/home/dev',
-    oldCwd: '/home/dev',
+    oldCwd: '',
     users: { ...bare.users, dev: { uid: 1000, groups: ['dev', 'sudo'], home: '/home/dev', shell: '/bin/bash', sudo: true } },
     procs: [],
     units: {},

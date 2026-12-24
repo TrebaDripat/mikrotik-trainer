@@ -86,14 +86,14 @@ const nameOf = (world: World, letter: string) => `${letter}${Object.values(world
 
 const settle = (world: World, who: Who, line: string, out: string[], told: string, change: Partial<World> = {}): World => ({ ...world, last: { who, line, out }, told, ...change })
 const move = (world: World, who: Who, copy: Partial<Copy>): World['copies'] => ({ ...world.copies, [who]: { ...world.copies[who], ...copy } })
-const full = (world: World, who: Who, line: string) => settle(world, who, line, [], 'Место на картинке кончилось. Нажми «Сначала» и попробуй другой порядок.')
+const full = (world: World, who: Who, line: string) => settle(world, who, line, ['тренажёр: место на картинке кончилось'], 'Больше коммитов сюда не поместится. Нажми «Сначала» и попробуй другой порядок.')
 
 export function commit(world: World, who: Who): World {
   const line = 'git commit'
   if (roomLeft(world) < 1) return full(world, who, line)
   const { commits, id } = grow(world, who, [world.copies[who].main], nameOf(world, who === 'you' ? 'Т' : 'И'))
   const told = who === 'you' ? `Коммит \`${commits[id]!.name}\` есть только на твоём ноутбуке. Ни сервер, ни Илья о нём не знают.` : `Илья записал \`${commits[id]!.name}\` у себя. Ни сервер, ни ты о нём не знаете.`
-  return settle(world, who, line, [], told, { commits, copies: move(world, who, { main: id }) })
+  return settle(world, who, line, [`[main ${id}] …`], told, { commits, copies: move(world, who, { main: id }) })
 }
 
 export function push(world: World, who: Who): World {
@@ -106,7 +106,10 @@ export function push(world: World, who: Who): World {
       copies: move(world, who, { origin: main }),
     })
   const seen = origin === world.server
-  const told = seen
+  const behindOnly = reach(world.commits, world.server).has(main)
+  const told = behindOnly
+    ? `Новых коммитов ${who === 'you' ? 'у тебя' : 'у Ильи'} нет, отдавать нечего, а сервер уже впереди. Нужен \`pull\`.`
+    : seen
     ? `Чужой коммит уже скачан, но с ${who === 'you' ? 'твоим' : 'коммитом Ильи'} не соединён. Нужен \`pull\`, тогда \`push\` пройдёт.`
     : `На сервере есть коммит, которого нет ${who === 'you' ? 'у тебя' : 'у Ильи'}. Если бы сервер принял эту ветку, тот коммит пропал бы, поэтому отказ. Сначала \`fetch\` или \`pull\`.`
   return settle(world, who, line, [` ! [rejected]        main -> main (${seen ? 'non-fast-forward' : 'fetch first'})`, `error: failed to push some refs to '${URL}'`], told)
@@ -124,12 +127,13 @@ export function pull(world: World, who: Who, joining: Joining): World {
   const fetched: World = { ...world, copies: move(world, who, { origin: world.server }) }
   const { main } = world.copies[who]
   const { ahead, behind } = distance(fetched, who)
-  if (behind === 0) return settle(fetched, who, line, ahead === 0 ? ['Already up to date.'] : [], ahead === 0 ? 'Забирать нечего: здесь уже всё, что есть на сервере.' : 'Забирать нечего, зато есть что отдать: `push`.')
+  // Своё уже лежит поверх серверного: делать нечего, но merge и rebase говорят об этом разными словами.
+  if (behind === 0) return settle(fetched, who, line, [ahead > 0 && joining === 'rebase' ? 'Current branch main is up to date.' : 'Already up to date.'], ahead === 0 ? 'Забирать нечего: здесь уже всё, что есть на сервере.' : 'Забирать нечего, зато есть что отдать: `push`.')
   if (ahead === 0) return settle(fetched, who, line, [`Updating ${main}..${world.server}`, 'Fast-forward'], 'Своих неотданных коммитов нет, поэтому метка `main` просто переехала вперёд, на место сервера.', { copies: move(fetched, who, { main: world.server }) })
   if (joining === 'merge') {
     if (roomLeft(world) < 1) return full(world, who, line)
     const { commits, id } = grow(fetched, who, [main, world.server], nameOf(world, 'М'))
-    return settle(fetched, who, line, ["Merge made by the 'ort' strategy."], `Свои и чужие коммиты соединил новый, \`${commits[id]!.name}\`: у него два родителя. Сервер о нём ещё не знает, теперь пройдёт и \`push\`.`, { commits, copies: move(fetched, who, { main: id }) })
+    return settle(fetched, who, line, ["Merge made by the 'ort' strategy."], `Вы правили разные места, поэтому Git соединил всё сам: у коммита \`${commits[id]!.name}\` два родителя. Сервер о нём ещё не знает, теперь пройдёт и \`push\`.`, { commits, copies: move(fetched, who, { main: id }) })
   }
   const theirs = reach(world.commits, world.server)
   const own = [...reach(world.commits, main)].map((id) => world.commits[id]!).filter((item) => !theirs.has(item.id) && item.parents.length === 1).sort((a, b) => a.column - b.column)
@@ -141,5 +145,6 @@ export function pull(world: World, who: Who, joining: Joining): World {
     next = { ...next, commits }
     tip = id
   }
-  return settle(next, who, line, ['Successfully rebased and updated refs/heads/main.'], `Git снял ${own.length === 1 ? 'свой коммит' : 'свои коммиты'}, встал на место сервера и положил ${own.length === 1 ? 'его' : 'их'} сверху заново: ${own.map((item) => `\`${item.name.replace('′', '')}′\``).join(', ')}. ${own.length === 1 ? 'Номер у него новый' : 'Номера у них новые'}, а история ровная. Теперь пройдёт и \`push\`.`, { copies: move(next, who, { main: tip }) })
+  const whose = own.length === 1 ? { you: 'твой коммит', ilya: 'коммит Ильи' }[who] : { you: 'твои коммиты', ilya: 'коммиты Ильи' }[who]
+  return settle(next, who, line, ['Successfully rebased and updated refs/heads/main.'], `Git снял ${whose}, встал на место сервера и положил ${own.length === 1 ? 'его' : 'их'} сверху заново: ${own.map((item) => `\`${item.name.replace('′', '')}′\``).join(', ')}. ${own.length === 1 ? 'Номер у него новый' : 'Номера у них новые'}, а история ровная. Теперь пройдёт и \`push\`.`, { copies: move(next, who, { main: tip }) })
 }

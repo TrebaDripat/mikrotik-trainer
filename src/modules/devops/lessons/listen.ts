@@ -58,7 +58,7 @@ export const lesson: Lesson = {
   commands: [
     { task: 'Кто какие порты слушает', where: 'server', run: ['sudo ss -tulpn'], note: '`t` и `u` — TCP и UDP, `l` — только те, кто ждёт, `p` — чья программа, `n` — порты цифрами. Без `sudo` не видно имён чужих программ. На живом сервере вместо `0.0.0.0` встретишь и `*`, и `[::]`: это тоже «со всех сторон».', open: true },
     { task: 'Отвечает ли программа на самом сервере', where: 'server', run: ['curl -i http://127.0.0.1:8080/api/health'], note: 'Здесь отвечает, а снаружи нет — значит, дело в адресе или в экране, а не в программе.', open: true },
-    { task: 'Достучаться до порта снаружи', where: 'laptop', run: ['curl -v http://10.0.0.11:8080'], note: 'Ищи строку со звёздочкой и словом `failed`: там и будет `Connection refused` или `Connection timed out`.' },
+    { task: 'Достучаться до порта снаружи', where: 'laptop', run: ['curl -v http://10.0.0.11:8080/api/health'], note: 'Ищи строку со звёздочкой и словом `failed`: там и будет `Connection refused` или `Connection timed out`.' },
     { task: 'Какие порты пускает экран', where: 'server', run: ['sudo ufw status'], note: 'Экран включён, а порта в списке нет — снаружи будет тишина.', open: true },
   ],
   mistakes: [

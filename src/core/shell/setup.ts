@@ -30,7 +30,8 @@ export function withFiles(m: Machine, files: Record<string, Entry>): Machine {
     const base = { owner, group, mtime: m.now - days * DAY }
     const lost: string[] = []
     for (let dir = parentOf(path); !disk[dir]; dir = parentOf(dir)) lost.push(dir)
-    for (const dir of lost.reverse()) disk[dir] = { kind: 'dir', mode: 0o755, ...base }
+    // /home, /var/log и подобные всегда у root: чужой файл внутри хозяина им не меняет.
+    for (const dir of lost.reverse()) disk[dir] = { kind: 'dir', mode: 0o755, ...base, ...(/^\/[^/]+$|^\/(var|usr|etc)\/[^/]+$/.test(dir) && { owner: 'root', group: 'root' }) }
     const node: FsNode = 'text' in body ? { kind: 'file', text: body.text, mode: mode ?? 0o644, ...base, ...(size !== undefined && { size }) } : 'link' in body ? { kind: 'link', to: body.link, mode: 0o777, ...base } : { kind: 'dir', mode: mode ?? 0o755, ...base }
     disk[path] = node
   }

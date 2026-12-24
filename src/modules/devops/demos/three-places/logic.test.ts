@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { add, commit, edit, letters, restore, restoreStaged, START, statusLines } from './logic'
+import { add, commit, edit, letters, restore, restoreStaged, START, statusLines, textAt } from './logic'
 
 const status = (shop: typeof START) => statusLines(shop).map(({ file, xy }) => `${xy} ${file}`)
 
@@ -21,6 +21,13 @@ describe('папка, индекс и история', () => {
   it('каждый коммит — снимок всего проекта, даже если меняли один файл', () => {
     const shop = commit(add(commit(add(START, 'app.py')), 'sale.html'))
     expect(shop.commits.map(({ files }) => files)).toEqual([{ 'app.py': 0 }, { 'app.py': 1 }, { 'app.py': 1, 'sale.html': 0 }])
+  })
+
+  it('правка, вернувшая прежний текст, правкой не считается', () => {
+    let shop = START
+    for (let turn = 0; turn < 5; turn++) shop = edit(shop, 'app.py')
+    expect(textAt('app.py', shop.files['app.py'].work!)).toBe(textAt('app.py', shop.files['app.py'].head!))
+    expect(status(shop)).toEqual(['?? sale.html'])
   })
 
   it('без git add коммита нет', () => {

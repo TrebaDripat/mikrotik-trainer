@@ -53,12 +53,15 @@ const PUBLISH: Record<Left, string> = { none: '', '80': '80:', '8080': '8080:', 
 /** Кусок команды, который отвечает за проброс. */
 export const publish = ({ left, right }: Setup) => (left === 'none' ? '' : `-p ${PUBLISH[left]}${right}`)
 
+/** Сеть в команде не названа, значит, это сеть по умолчанию: имён в ней нет, и сосед приходит по адресу. */
+const API_IP = '172.17.0.3'
+
 /** Адрес, по которому гость стучится. */
 export function address({ left }: Setup, who: Who): string {
   const port = left === '80' ? '' : ':8080'
   if (who === 'buyer') return `http://${SHOP.domain}${port}`
   if (who === 'server') return `curl localhost${port}/health`
-  return who === 'neighbour' ? 'curl api:8080/health' : 'http://127.0.0.1:8080/health'
+  return who === 'neighbour' ? `curl ${API_IP}:8080/health` : 'http://127.0.0.1:8080/health'
 }
 
 /** Что он видит в ответ: строки настоящих программ. */
@@ -67,7 +70,7 @@ export function reply(setup: Setup, who: Who): string {
   const stuck = stuckAt(setup, who)
   if (who === 'buyer') return stuck ? 'Не удаётся открыть страницу' : 'Каталог открылся'
   if (!stuck) return `{"status":"ok","db":"up","version":"${SHOP.versions.now}"}`
-  if (who === 'neighbour') return 'curl: (7) Failed to connect to api port 8080 after 0 ms: Could not connect to server'
+  if (who === 'neighbour') return `curl: (7) Failed to connect to ${API_IP} port 8080 after 0 ms: Could not connect to server`
   return stuck === 'server' ? "curl: (7) Failed to connect to localhost port 8080 after 0 ms: Couldn't connect to server" : 'curl: (56) Recv failure: Connection reset by peer'
 }
 

@@ -33,6 +33,28 @@ describe('ты, Илья и сервер', () => {
     expect(push(world, 'you').last?.out[0]).toContain('To ')
   })
 
+  it('молчит только там, где молчит и настоящий Git', () => {
+    const wrote = commit(START, 'you')
+    expect(wrote.last?.out).toEqual([`[main ${wrote.copies.you.main}] …`])
+    expect(fetch(fetch(START, 'you'), 'you').last?.out).toEqual([])
+    let world = START
+    while (Object.keys(world.commits).length < COLUMNS) world = commit(world, 'ilya')
+    expect(commit(world, 'you').last?.out[0]).toContain('тренажёр:')
+  })
+
+  it('когда забирать нечего, отвечает словами Git, а не молчит', () => {
+    const ahead = pull(START, 'you', 'merge')
+    expect(pull(ahead, 'you', 'merge').last?.out).toEqual(['Already up to date.'])
+    expect(pull(ahead, 'you', 'rebase').last?.out).toEqual(['Current branch main is up to date.'])
+    expect(pull(push(ahead, 'you'), 'you', 'rebase').last?.out).toEqual(['Already up to date.'])
+  })
+
+  it('отставшая ветка без своих коммитов тоже получает отказ, но соединять ей нечего', () => {
+    const world = push(push(pull(START, 'you', 'merge'), 'you'), 'ilya')
+    expect(world.last?.out[0]).toContain('[rejected]')
+    expect(world.told).toContain('отдавать нечего')
+  })
+
   it('без своих коммитов pull просто двигает метку', () => {
     const world = pull(push(pull(START, 'you', 'merge'), 'you'), 'ilya', 'merge')
     expect(world.last?.out).toContain('Fast-forward')

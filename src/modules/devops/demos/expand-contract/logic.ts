@@ -153,7 +153,7 @@ export function told(world: World, move: Move | null): string {
       return `Откатились на ${version}, и покупатели ничего не заметили: всё, что ей нужно, в базе есть.`
     case 'deploy':
       if (broken) return `${version} ищет колонку, которой в базе нет. ${world.columns.includes('comment') ? 'Откатись или добавь колонку: сначала меняют базу, программу потом.' : 'Старую колонку удалили слишком рано.'}`
-      if (now.state === 'blind' && reads === 'comment') return `${version} читает \`comment\`, а ${without(now.lost)} там пусто: их приняла 1.7.0 и писала только в \`note\`.`
+      if (now.state === 'blind' && reads === 'comment') return `${version} читает \`comment\`, а ${without(now.lost)} там пусто: 1.7.0 писала примечания только в \`note\`.`
       if (now.state === 'blind') return `${version} читает \`${reads}\`, а ${without(now.lost)} она пустая. Ошибки в журнале нет, просто курьер не увидит просьбу. Старые строки надо было перенести.`
       if (!world.columns.includes('comment')) return `${version} старую колонку не ищет, и магазин ожил.`
       return [

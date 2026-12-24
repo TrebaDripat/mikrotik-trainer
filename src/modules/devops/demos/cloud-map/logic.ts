@@ -60,7 +60,7 @@ const SAID: Record<PartId, { ready: string; own: string }> = {
 }
 
 export function told(ready: readonly PartId[], last: PartId | null): string {
-  if (ready.length === PARTS.length) return 'Остались своя программа и доступы, их не отдать никому. Счёт при этом вырос: в нём теперь и чужая работа.'
+  if (ready.length === PARTS.length) return 'Целиком твоими остались программа и доступы. Копии делает облако, но включить и проверить их должен человек. Счёт при этом вырос: в нём теперь и чужая работа.'
   if (last === null) return 'Магазин уже в облаке, но арендованы голые машины, и облако держит только здание и железо. Отдай ему, например, базу.'
   return SAID[last][ready.includes(last) ? 'ready' : 'own']
 }

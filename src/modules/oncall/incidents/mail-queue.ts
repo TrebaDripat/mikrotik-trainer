@@ -44,7 +44,7 @@ export const incident: Incident = {
   ],
   changes: [
     { before: 90, text: 'Марина поправила текст письма о заказе' },
-    { before: 1140, text: 'На `cache` обновили Redis: очередь писем живёт в нём' },
+    { before: 1140, text: 'На `db` обновили PostgreSQL: очередь писем живёт в ней' },
     { before: 0, text: 'Директор сменил пароль от почты магазина' },
     { before: 600, text: 'Ночная копия базы прошла без ошибок' },
   ],

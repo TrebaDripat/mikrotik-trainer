@@ -25,7 +25,7 @@ Dockerfile
 __pycache__
 `
 
-export const REQUIREMENTS = 'psycopg==3.2.10\nredis==6.4.0\n'
+export const REQUIREMENTS = 'psycopg[binary]==3.2.10\nredis==6.4.0\n'
 
 export const WORKER_PY = (version: string) => `import os
 from shop.mail import run

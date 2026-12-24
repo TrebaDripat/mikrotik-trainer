@@ -135,17 +135,17 @@ export function startUnit(m: Machine, name: string): Outcome {
   const tries = /^(on-failure|always|on-abnormal)$/.test(restart) && !tells(unit) ? BURST : 1
   for (let count = 1; count <= tries; count++) {
     if (count > 1) now = systemd({ ...now, now: now.now + pause }, unit.name, [`${unit.name}: Scheduled restart job, restart counter is at ${count - 1}.`])
-    if (tells(unit)) now = systemd(now, unit.name, [`Starting ${label}...`])
+    // Обычную программу systemd считает запущенной сразу, поэтому «Started» стоит раньше её собственных слов.
+    now = systemd(now, unit.name, [tells(unit) ? `Starting ${label}...` : `Started ${label}.`])
     const result = attempt(now, unit)
     now = result.m
-    if (result.ok) return { m: systemd(now, unit.name, [`Started ${label}.`]), err: '', code: 0 }
+    if (result.ok) return { m: tells(unit) ? systemd(now, unit.name, [`Started ${label}.`]) : now, err: '', code: 0 }
     status = result.status
-    if (!tells(unit)) now = systemd(now, unit.name, [`Started ${label}.`])
     now = systemd(now, unit.name, [...(status ? [`${unit.name}: Main process exited, code=exited, status=${status}`] : []), `${unit.name}: Failed with result 'exit-code'.`], 'warning')
   }
   // Реже пяти раз за десять секунд systemd не сдаётся: служба так и будет падать и вставать.
   const loops = tries > 1 && pause * BURST > 10_000
-  if (tries > 1 && !loops) now = systemd(now, unit.name, [`${unit.name}: Start request repeated too quickly.`, `${unit.name}: Failed with result 'exit-code'.`], 'warning')
+  if (tries > 1 && !loops) now = systemd(now, unit.name, [`${unit.name}: Scheduled restart job, restart counter is at ${tries}.`, `${unit.name}: Start request repeated too quickly.`, `${unit.name}: Failed with result 'exit-code'.`], 'warning')
   if (!loops) now = systemd(now, unit.name, [`Failed to start ${label}.`], 'err')
   const failed: Unit = { ...unit, active: loops ? 'activating' : 'failed', sub: loops ? 'auto-restart' : 'failed', status, pid: null, since: now.now, restarts: tries - 1, running: undefined }
   const err = tells(unit) ? `Job for ${unit.name} failed because the control process exited with error code.\nSee "systemctl status ${unit.name}" and "journalctl -xeu ${unit.name}" for details.\n` : ''

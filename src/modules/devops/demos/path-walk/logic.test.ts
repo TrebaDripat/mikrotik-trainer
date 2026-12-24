@@ -28,6 +28,11 @@ describe('прогулка по папкам', () => {
     }
   })
 
+  it('сразу после входа возвращаться некуда, и bash так и говорит', () => {
+    expect(walk('cd -')).toMatchObject({ cwd: HOME, log: [{}, { out: '-bash: cd: OLDPWD not set' }] })
+    expect(walk('cd /etc', 'cd -').cwd).toBe(HOME)
+  })
+
   it('короткий путь ведёт в разные места, полный всегда в одно', () => {
     expect([walk('cd /var/log', 'cd nginx').cwd, walk('cd /etc', 'cd nginx').cwd]).toEqual(['/var/log/nginx', '/etc/nginx'])
     expect([walk('cd /tmp', 'cd /etc/nginx').cwd, walk('cd /srv/backups', 'cd /etc/nginx').cwd]).toEqual(['/etc/nginx', '/etc/nginx'])

@@ -36,5 +36,7 @@ describe('проброс порта', () => {
 
   it('сосед идёт мимо двери сервера', () => {
     expect(walk({ ...good, left: 'none' }, 'neighbour')).toEqual({ server: 'aside', container: 'pass', program: 'pass' })
+    // Своей сети в команде нет, а в сети по умолчанию имя api никто не знает.
+    expect(address(good, 'neighbour')).toBe('curl 172.17.0.3:8080/health')
   })
 })

@@ -115,6 +115,7 @@ function runCommand(m: Machine, words: string[], shell: Shell, io: Io): Result {
   const [name = '', ...args] = words
   const { user } = shell
 
+  if (/^(for|if|while|until|case|select|function|time)$/.test(name)) return { err: `тренажёр: ${name} — слово самой оболочки. Циклов, условий и замера времени здесь нет\n`, code: 2 }
   if (name === 'sudo') return runSudo(m, args, shell, io)
 
   const base = BIN.test(name) ? name.replace(BIN, '') : name

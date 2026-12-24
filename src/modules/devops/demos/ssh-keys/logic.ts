@@ -50,7 +50,7 @@ export function attempt(world: World): Answer {
     return {
       stopped: 'port',
       lines: [`ssh: connect to host ${ip} port 22: Connection timed out`],
-      means: 'Пара минут тишины, потом это. Пакеты пропадают по дороге: порт закрыт экраном, адрес не тот или сервер выключен. До ключей дело не дошло.',
+      means: 'Долгая тишина, потом это. Пакеты пропадают по дороге: порт закрыт экраном, адрес не тот или сервер выключен. До ключей дело не дошло.',
       repair: { label: 'Открыть порт 22', where: 'в панели хостинга: через SSH туда не попасть', world: { ...world, firewall: 'open' } },
     }
   if (world.service === 'down')
@@ -85,7 +85,7 @@ export function attempt(world: World): Answer {
     return {
       stopped: 'server',
       lines: [DENIED],
-      means: 'До сервера дошли, ключ показали, а в `authorized_keys` его открытой половины нет. Для сервера ты чужой.',
+      means: 'До сервера дошли, ключ показали, а в `authorized_keys` его открытой половины нет. Сервер тебя не знает.',
       repair: { label: 'Дописать id_ed25519.pub на сервер', where: 'через панель хостинга или того, кто уже входит', world: { ...world, placed: true } },
     }
   return {

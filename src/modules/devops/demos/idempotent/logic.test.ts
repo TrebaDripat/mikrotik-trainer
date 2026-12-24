@@ -15,7 +15,7 @@ describe('два способа поправить файл', () => {
     const { shell } = after(3)
     expect(count(shell.file)).toBe(3)
     expect(shell.answers).toEqual(['changed', 'changed', 'changed'])
-    expect(nginxError(shell.file)).toBe(`[emerg] "server_tokens" directive is duplicate in ${PATH}:3`)
+    expect(nginxError(shell.file)).toBe(`[emerg] "client_max_body_size" directive is duplicate in ${PATH}:3`)
   })
 
   it('lineinfile меняет один раз, дальше отвечает ok', () => {
@@ -29,7 +29,7 @@ describe('два способа поправить файл', () => {
     const { shell, lineinfile } = runAll(touchByHand(after(2)))
     expect(lineinfile.file).toEqual(START.lineinfile.file)
     expect(lineinfile.answers.at(-1)).toBe('changed')
-    expect(shell.file.filter((line) => line.startsWith('server_tokens'))).toEqual(['server_tokens on;', LINE])
+    expect(shell.file.filter((line) => line.startsWith('client_max_body_size'))).toEqual(['client_max_body_size 1m;', LINE])
     expect(nginxError(shell.file)).not.toBeNull()
   })
 
