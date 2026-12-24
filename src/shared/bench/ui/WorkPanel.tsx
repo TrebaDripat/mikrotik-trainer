@@ -118,20 +118,27 @@ function FileCard({ file }: { file: StepFile }) {
 
 /** Команды шага: щелчок вставляет строку в терминал. Лентой отмечена та, до которой ещё не дошли. */
 function StepCommands({ commands, given, busy, onInsert }: { commands: string[]; given: string[]; busy: boolean; onInsert: (command: string) => void }) {
-  const next = commands.find((command) => !given.includes(command))
+  // Одна и та же строка может понадобиться дважды: каждую набранную засчитываем один раз.
+  const left = [...given]
+  const typed = commands.map((command) => {
+    const at = left.indexOf(command)
+    if (at >= 0) left.splice(at, 1)
+    return at >= 0
+  })
+  const next = typed.indexOf(false)
   return (
     <ul aria-label="Команды шага" className="space-y-1.5">
-      {commands.map((command) => (
-        <li key={command}>
+      {commands.map((command, index) => (
+        <li key={index}>
           <button
             type="button"
             disabled={busy}
             onClick={() => onInsert(command)}
             title="Вставить в терминал"
-            className={cx('flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors duration-150 disabled:opacity-60', command === next ? 'bg-ink text-white hover:bg-ink-2' : 'bg-ink/8 text-ink-2 hover:bg-ink/14')}
+            className={cx('flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left transition-colors duration-150 disabled:opacity-60', index === next ? 'bg-ink text-white hover:bg-ink-2' : 'bg-ink/8 text-ink-2 hover:bg-ink/14')}
           >
             <span className="min-w-0 flex-1 font-mono text-[14px] [overflow-wrap:anywhere]">{command}</span>
-            {given.includes(command) ? <Check aria-label="уже набрано" className="size-4 shrink-0" /> : <span className={cx('shrink-0 text-sm font-medium', command === next && 'text-tape')}>Вставить</span>}
+            {typed[index] ? <Check aria-label="уже набрано" className="size-4 shrink-0" /> : <span className={cx('shrink-0 text-sm font-medium', index === next && 'text-tape')}>Вставить</span>}
           </button>
         </li>
       ))}
@@ -329,7 +336,7 @@ function FixView<S>({ useBench, def, active }: { useBench: Bench<S>; def: FixDef
           {!ready && !careless && active.ran.length > 0 && active.hints === 0 && (
             <p className="flex gap-2 text-[15px] text-ink-2">
               <Search aria-hidden className="mt-0.5 size-4.5 shrink-0" />
-              Ищи по пути запроса: где он ещё жив, а где уже нет.
+              Иди по порядку: что ещё работает, а что уже нет. Где граница, там и причина.
             </p>
           )}
         </div>

@@ -80,6 +80,8 @@ describe('разбор строки', () => {
     expect(means('sudo add -ab -n 5 всё | show > f')).toEqual(['sudo=от имени главного', 'add=прибавляет', '-a=ещё', '-b=и ещё', '-n=сколько', '5=значение этого ключа', 'всё=к чему', '|=отдать ответ следующей команде', 'show=показывает', '>=записать ответ в файл, старое сотрётся', 'f='])
     expect(means('add twice -q')).toEqual(['add=прибавляет', 'twice=дважды', '-q=тихо'])
     expect(explainLine('неизвестно что', manuals)).toEqual([])
+    expect(means('./deploy.sh 1.5.0')).toEqual(['./deploy.sh=запустить этот файл', '1.5.0=что ему передать'])
+    expect(means('nohup add всё &').slice(0, 2)).toEqual(['nohup=', 'add=прибавляет'])
   })
 })
 
@@ -135,6 +137,14 @@ describe('задание по шагам', () => {
     await user.keyboard('{ArrowUp}')
     expect(line).toHaveValue('add')
   })
+})
+
+it('время идёт, а экран терминала остаётся тем же: прокрутка не прыгает', () => {
+  bench().enter('show')
+  const { screen: before } = bench()
+  bench().act((state) => ({ ...state, count: 5 }))
+  expect(bench().state.count).toBe(5)
+  expect(bench().screen).toBe(before)
 })
 
 describe('поломка', () => {

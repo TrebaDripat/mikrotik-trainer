@@ -30,7 +30,7 @@ export function resetProgress(track: TrackId) {
 
 const GONE: Record<TrackId, string> = {
   net: 'Отметки об уроках, квестах и заявках исчезнут, а роутер в тренажёре снова станет пустым.',
-  devops: 'Отметки об уроках и заданиях DevOps исчезнут, а учебные сервер, хранилище Git и кластер станут как новые.',
+  devops: 'Отметки об уроках и заданиях DevOps исчезнут, а учебный сервер, хранилище Git, кластер и начатая смена дежурства станут как новые.',
 }
 
 export function ResetProgress({ track }: { track: TrackId }) {

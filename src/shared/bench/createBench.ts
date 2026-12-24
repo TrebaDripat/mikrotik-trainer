@@ -102,7 +102,9 @@ export function createBench<S>(config: BenchConfig<S>): Bench<S> {
     /** Новое состояние стенда: проверить шаг и записать на экран. */
     const settle = (state: S, added: ScreenItem[], ran: Ran | null, extra: Partial<BenchState<S>> = {}) => {
       const now = get()
-      const patch: Partial<BenchState<S>> = { state, screen: [...(extra.screen ?? now.screen), ...added].slice(-SCREEN) }
+      const screen = extra.screen ?? now.screen
+      // Нечего добавить - экран тот же самый: иначе от каждой секунды кластера терминал прыгал бы к последней строке.
+      const patch: Partial<BenchState<S>> = { state, screen: added.length > 0 ? [...screen, ...added].slice(-SCREEN) : screen }
       const active = now.active && { ...now.active, ran: ran ? [...now.active.ran, ran] : now.active.ran }
       const work = active && def(active.id)
       if (active && work) {

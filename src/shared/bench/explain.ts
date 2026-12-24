@@ -22,6 +22,11 @@ const OPERATORS: Record<string, string> = {
   '2>&1': 'ошибки туда же, куда ответ',
 }
 
+/** Путь вместо имени команды: ./deploy.sh, /srv/backup.sh. */
+const FILE: Manual = { about: 'запустить этот файл', args: ['что ему передать'] }
+/** Стоят перед настоящей командой, а не вместо неё. */
+const PREFIXES = ['sudo', 'nohup', 'xargs', 'time', 'watch']
+
 /** Слитные короткие ключи (-tulpn) раскладываются по буквам, если каждая известна. */
 function flagsOf(word: string, flags: Record<string, string>): Explained[] {
   const [name = word] = word.split('=')
@@ -64,12 +69,11 @@ export function explainLine(line: string, manuals: Record<string, Manual>): Expl
       expects = null
     } else if (start && /^[A-Za-z_]\w*=/.test(raw)) parts.push({ text: raw, means: 'переменная' })
     else if (start) {
-      manual = manuals[raw] ?? null
+      manual = manuals[raw] ?? (/^(\.{0,2}|~)\//.test(raw) ? FILE : null)
       known ||= manual !== null
       parts.push({ text: raw, means: manual?.about })
       place = 0
-      // sudo и подобные стоят перед настоящей командой.
-      start = raw === 'sudo' || raw === 'watch' || raw === 'time'
+      start = PREFIXES.includes(raw)
     } else if (raw.startsWith('-') && raw.length > 1) {
       parts.push(...flagsOf(raw, manual?.flags ?? {}))
       if (manual?.takes?.includes(raw)) expects = 'значение этого ключа'

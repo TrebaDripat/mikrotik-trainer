@@ -97,7 +97,8 @@ export function TerminalView<S>({ useBench, title, className }: { useBench: Benc
           onClick={() => {
             if (!getSelection()?.toString()) input.current?.focus({ preventScroll: true })
           }}
-          className="min-h-0 flex-1 cursor-text overflow-y-auto px-4 py-3 font-mono text-[14px] leading-[1.55] [scrollbar-color:#43535e_transparent] [scrollbar-width:thin]"
+          // relative: скрытая подпись строки ввода стоит абсолютно и без него растягивала бы страницу на длину журнала.
+          className="relative min-h-0 flex-1 cursor-text overflow-y-auto px-4 py-3 font-mono text-[14px] leading-[1.55] [scrollbar-color:#43535e_transparent] [scrollbar-width:thin]"
         >
           <div role="log" aria-label="Ответы команд">
             {screen.map((item) => (

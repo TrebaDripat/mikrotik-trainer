@@ -15,7 +15,7 @@ export function ExplainLine({ line, typing, manuals }: { line: string; typing: b
           <dl className="flex flex-wrap gap-x-4 gap-y-1">
             {parts.map((part, index) => (
               <div key={index} className="flex max-w-full items-baseline gap-1.5">
-                <dt className="font-mono text-[14px] [overflow-wrap:anywhere] text-white">{part.text}</dt>
+                <dt className="max-w-full shrink-0 font-mono text-[14px] [overflow-wrap:anywhere] text-white">{part.text}</dt>
                 <dd className="text-steel">{part.means}</dd>
               </div>
             ))}

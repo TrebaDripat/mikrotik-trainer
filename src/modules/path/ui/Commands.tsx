@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { Check, Copy, FileText, SquareTerminal } from 'lucide-react'
+import { copyText } from '@/shared/copy'
 import type { LessonId } from '@/shared/lessons'
 import { Button, IconButton, Rich } from '@/shared/ui'
 import { openCommand } from '../practice'
@@ -8,19 +9,14 @@ import type { CommandPlace } from '../types'
 const WHERE: Record<CommandPlace['where'], string> = { server: 'на сервере', laptop: 'на своём компьютере', cluster: 'там, где настроен kubectl', file: 'в файле' }
 
 function CopyButton({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false)
+  const [result, setResult] = useState<'ok' | 'no' | null>(null)
   const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1600)
-    } catch {
-      // Браузер не дал доступ к буферу: строку можно выделить мышкой.
-    }
+    setResult((await copyText(text)) ? 'ok' : 'no')
+    setTimeout(() => setResult(null), 1600)
   }
   return (
-    <IconButton look="ghost" size="sm" label={copied ? 'Скопировано' : 'Скопировать'} onClick={copy} className="text-steel! hover:bg-white/12! hover:text-white!">
-      {copied ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}
+    <IconButton look="ghost" size="sm" label={result === 'ok' ? 'Скопировано' : result === 'no' ? 'Не вышло: выдели строку мышкой' : 'Скопировать'} onClick={copy} className="text-steel! hover:bg-white/12! hover:text-white!">
+      {result === 'ok' ? <Check aria-hidden className="size-4" /> : <Copy aria-hidden className="size-4" />}
     </IconButton>
   )
 }
