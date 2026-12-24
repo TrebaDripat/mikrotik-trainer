@@ -26,6 +26,11 @@ export function addressError(item: IpAddress, { config }: Ctx, want: { address: 
   return null
 }
 
+// ---------- правила firewall ----------
+
+/** Включённый квадратик «!». Своего шага у него нет, поэтому ведём не править правило, а создать его заново. */
+export const TURNED: Pick<Trouble, 'text' | 'fix'> = { fix: 'remove', text: 'В правиле включён квадратик «!», а он переворачивает условие: «всё, кроме этого». Проще удалить правило красным минусом и создать заново.' }
+
 // ---------- раздача адресов ----------
 
 const wizardPage = (s: Snapshot) => s.windows.find((w) => w.key === 'wizard:dhcp-setup')?.tab

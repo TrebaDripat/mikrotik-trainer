@@ -3,6 +3,7 @@ import type { FilterRule, NatRule, RosVersion } from '@/core/router/types'
 import { PLAN } from '@/shared/net/plan'
 import { among, choose, create, defineQuest, look, ok, say, type } from '../engine/steps'
 import type { Ctx, QuestDef } from '../engine/types'
+import { TURNED } from './shared'
 
 const WAN = 'ether1'
 const CAMERA = PLAN.cameraAddress
@@ -10,9 +11,7 @@ const OUTER = PLAN.forwardOuterPort
 const INNER = PLAN.forwardInnerPort
 const FILTER = 'win:firewall/filter'
 
-const TURNED = 'В правиле включён квадратик «!», а он переворачивает условие: «всё, кроме этого». Сними его.'
-
-function natMistake(rule: NatRule): string | null {
+function natMistake(rule: NatRule): string | typeof TURNED | null {
   if (rule.chain !== 'dstnat') return 'Правило стоит в srcnat, а там меняют отправителя. Нам нужно поменять получателя: открой правило и поставь Chain: dstnat, Action: dst-nat.'
   if (rule.action !== 'dst-nat') return `В Action стоит ${rule.action}. Чтобы отдать пакет камере, нужен dst-nat.`
   if (rule.toAddresses === '') return `Поле To Addresses пустое: роутер не знает, кому отдать пакет. Открой правило, вкладка Action, и впиши ${CAMERA}.`
@@ -23,7 +22,7 @@ function natMistake(rule: NatRule): string | null {
   return rule.not.length > 0 ? TURNED : null
 }
 
-function filterMistake(rule: FilterRule): string | null {
+function filterMistake(rule: FilterRule): string | typeof TURNED | null {
   if (rule.chain !== 'forward') return `Правило стоит в ${rule.chain}, а пакет к камере идёт сквозь роутер. Открой его и поставь Chain: forward.`
   if (rule.action !== 'accept') return `В Action стоит ${rule.action}, а пропускает только accept.`
   if (rule.dstPort === OUTER) return `В Dst. Port стоит ${OUTER}, но с таким портом сюда никто не приходит. Сначала роутер переклеивает адрес, потом проверяет: впиши ${INNER}.`

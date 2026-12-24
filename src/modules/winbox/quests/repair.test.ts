@@ -32,7 +32,9 @@ const cases: [QuestId, RosVersion, string, Spoil, RegExp][] = [
   ['nat', 'v6', 'не тот Action', set('nat', 'nat:1', { action: 'accept' }), /что-то не то/],
   ['nat', 'v7', 'не тот интерфейс', set('nat', 'nat:1', { outIfaceId: 'bridge:1' }), /что-то не то/],
   ['nat', 'v6', 'правило выключено', set('nat', 'nat:1', { disabled: true }), /выключена/],
+  ['nat', 'v7', 'случайный «!»', set('nat', 'nat:1', { not: ['outIfaceId'] }), /«!»/],
 
+  ['forward', 'v7', 'случайный «!» в NAT', set('nat', FORWARD, { not: ['dstPort'] }), /«!»/],
   ['forward', 'v6', 'забыт To Ports', set('nat', FORWARD, { toPorts: '' }), /To Ports/],
   ['forward', 'v7', 'порт 8080 в фильтре', set('filter', PASS, { dstPort: PLAN.forwardOuterPort }), /Сначала роутер переклеивает адрес/],
   ['forward', 'v6', 'пропуск выключен', set('filter', PASS, { disabled: true }), /выключена/],

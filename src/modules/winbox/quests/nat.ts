@@ -1,10 +1,12 @@
 import type { RosVersion } from '@/core/router/types'
 import { among, choose, create, defineQuest, look, ok, say } from '../engine/steps'
 import type { QuestDef } from '../engine/types'
+import { TURNED } from './shared'
 
-const rules = among('win:firewall/nat', ({ config }) => config.nat, (rule) =>
-  rule.chain === 'srcnat' && rule.action === 'masquerade' && rule.outIfaceId === 'ether1' ? null : 'Правило есть, но в нём что-то не то. Открой его двойным щелчком и сверь Chain, Out. Interface и Action.',
-)
+const rules = among('win:firewall/nat', ({ config }) => config.nat, (rule) => {
+  if (rule.not.length > 0) return TURNED
+  return rule.chain === 'srcnat' && rule.action === 'masquerade' && rule.outIfaceId === 'ether1' ? null : 'Правило есть, но в нём что-то не то. Открой его двойным щелчком и сверь Chain, Out. Interface и Action.'
+})
 
 export const natQuest = (version: RosVersion): QuestDef =>
   defineQuest({
