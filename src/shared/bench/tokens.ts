@@ -57,6 +57,7 @@ export function tokenize(line: string): { tokens: Token[]; error: string | null 
         // $(команда) держим одним словом, даже если внутри пробелы и трубы.
         let depth = 0
         const from = at
+        at++
         do {
           if (line[at] === '(') depth++
           if (line[at] === ')') depth--

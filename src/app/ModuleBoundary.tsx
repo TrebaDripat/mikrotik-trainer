@@ -22,7 +22,7 @@ export class ModuleBoundary extends Component<{ children: ReactNode }, { failed:
     return (
       <div role="alert" className="mx-auto max-w-[60ch] px-6 py-12">
         <h2 className="text-xl font-semibold">Раздел не открылся</h2>
-        <p className="mt-2 text-[17px]">Сломался только он: остальные вкладки работают, настройки роутера и пройденные квесты на месте.</p>
+        <p className="mt-2 text-[17px]">Сломался только он: остальные вкладки работают, всё пройденное на месте.</p>
         <Button look="primary" className="mt-5" onClick={this.retry}>
           Попробовать снова
         </Button>

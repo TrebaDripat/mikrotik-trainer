@@ -38,6 +38,7 @@ describe('оболочка', () => {
 
   it('подставляет переменные, звёздочки и ответ команды', () => {
     expect(type(server, 'NAME=shop', 'echo "$NAME-$(date +%F)" \'$NAME\'').out).toBe('shop-2027-03-16 $NAME\n')
+    expect(type(server, 'echo $(date +%F | cut -d- -f1) год').out).toBe('2027 год\n')
     expect(type(server, 'cd /var/log/nginx', 'ls *.log').out).toBe('access.log  error.log\n')
     expect(type(server, 'export A=1', "bash -c 'echo'").code).toBe(2)
   })
