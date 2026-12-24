@@ -195,6 +195,9 @@ const BLANK: Machine = {
   firewall: { on: true, allow: [22, 80, 443] },
   orders: SHOP.orders,
   docker: null,
+  repos: {},
+  forge: null,
+  kube: null,
 }
 
 /** Голая Ubuntu: система, пользователь deploy и ничего больше. Для заданий, где всё ставят с нуля. */
@@ -279,6 +282,25 @@ export function shopServer(): Machine {
     '/var/www/shop/shop.js': text('fetch("/api/products").then((r) => r.json()).then(show)\n', { days: 34 }),
   })
   return boot(files, ['postgresql', 'shop-api', 'shop-worker', 'nginx'])
+}
+
+/** Ноутбук разработчика: на нём живут Git, Docker и kubectl. Папки проекта добавляет стенд. */
+export function laptop(): Machine {
+  const bare = bareServer()
+  const m: Machine = {
+    ...bare,
+    host: 'laptop',
+    ip: '192.168.88.10',
+    user: 'dev',
+    cwd: '/home/dev',
+    oldCwd: '/home/dev',
+    users: { ...bare.users, dev: { uid: 1000, groups: ['dev', 'sudo'], home: '/home/dev', shell: '/bin/bash', sudo: true } },
+    procs: [],
+    units: {},
+    journal: [],
+    firewall: { on: false, allow: [] },
+  }
+  return withFiles(withoutFiles(m, '/home/deploy'), { '/home/dev': folder({ owner: 'dev', days: 90 }) })
 }
 
 /** Правка файла от имени системы: удобно, чтобы сломать стенд. */

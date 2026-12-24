@@ -1,3 +1,5 @@
+import type { Cluster } from '@/core/cluster/types'
+import type { Forge, Repo } from '@/core/git/types'
 import type { EditFile, Manual } from '@/shared/bench/types'
 import type { DockerState } from './docker/types'
 
@@ -139,6 +141,12 @@ export interface Machine {
   /** Заказы магазина в базе: по ним видно, пишется ли она и целы ли данные. */
   orders: number
   docker: DockerState | null
+  /** Хранилища Git: папка проекта - его история. Сами файлы лежат на диске. */
+  repos: Record<string, Repo>
+  /** Общий сервер Git; null - его нет. */
+  forge: Forge | null
+  /** Кластер, с которым говорит kubectl; null - не настроен. */
+  kube: Cluster | null
 }
 
 // ---------- команды ----------
