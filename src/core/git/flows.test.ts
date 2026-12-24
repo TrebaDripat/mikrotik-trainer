@@ -3,7 +3,6 @@ import { completeLine, MANUALS } from '@/core/shell'
 import { explainLine } from '@/shared/bench/explain'
 import type { Manual } from '@/shared/bench/types'
 import { colleaguePushes, gitLaptop, type Past } from './build'
-import { finishEdit } from './run'
 import { terminal } from './terminal.test-helper'
 
 const SHOP = '/home/dev/shop'
@@ -98,13 +97,9 @@ describe('своя работа', () => {
     const git = laptop()
     git.write('README.md', '# Shop!\n')
     git.type('git commit -a', '')
-    const path = `${SHOP}/.git/COMMIT_EDITMSG`
-    git.write('.git/COMMIT_EDITMSG', '# одни пояснения\n')
-    expect(finishEdit(git.m, path)).toMatchObject({ err: 'Aborting commit due to empty commit message.\n', code: 1 })
-    git.write('.git/COMMIT_EDITMSG', 'Восклицаем\n\nТак просили.\n# пояснения\n')
-    expect(finishEdit(git.m, path)?.out).toMatch(/^\[main [0-9a-f]{7}\] Восклицаем\n 1 file changed/)
-    // Даже если о сохранении никто не сообщил, следующая команда git доделает дело.
-    expect(git.type('git log --oneline -1')).toContain('Восклицаем')
+    expect(git.write('.git/COMMIT_EDITMSG', '# одни пояснения\n')).toBe('Aborting commit due to empty commit message.\n')
+    git.type('git commit -a', '')
+    expect(git.write('.git/COMMIT_EDITMSG', 'Восклицаем\n\nТак просили.\n# пояснения\n')).toMatch(/^\[main \{Восклицаем\}\] Восклицаем\n 1 file changed/)
     expect(git.line('main')).toEqual(['Восклицаем', 'Цены', 'Описание'])
   })
 
@@ -112,8 +107,8 @@ describe('своя работа', () => {
     const git = laptop([{ branch: 'sale', message: 'Баннер', files: { 'b.html': 'b\n' } }, { branch: 'main', message: 'Своё', files: { 'a.txt': 'a\n' } }])
     git.type('git merge sale')
     expect(git.line('main')[0]).toBe("Merge branch 'sale'")
-    git.write('.git/MERGE_MSG', 'Влить распродажу\n')
-    git.type('git status', 'On branch main\nnothing to commit, working tree clean\n'.replace(/^/, '[main {Влить распродажу}] Влить распродажу\n'))
+    expect(git.write('.git/MERGE_MSG', 'Влить распродажу\n')).toBe('[main {Влить распродажу}] Влить распродажу\n')
+    git.type('git status', 'On branch main\nnothing to commit, working tree clean\n')
     expect(git.line('main')).toEqual(['Влить распродажу', 'Своё', 'Цены', 'Описание'])
   })
 
