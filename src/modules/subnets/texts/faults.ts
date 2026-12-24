@@ -37,15 +37,15 @@ export const FAULT_TEXT: Record<FaultId, FaultText> = {
     plain: 'Интернет работает. Пропала только записная книжка: компьютер знает имя сайта, но не знает его адреса и спросить не у кого.',
     fix: [
       `На компьютере в свойствах IPv4 впиши DNS-сервер ${PLAN.lanGateway}.`,
-      'Если адреса раздаёт роутер: IP > DHCP Server, вкладка Networks, поле DNS Servers.',
+      'Если адреса раздаёт роутер: IP > DHCP Server, вкладка Networks, поле DNS Servers. Потом переподключи кабель, чтобы компьютер получил настройки заново.',
       'Проверь IP > DNS: без галочки Allow Remote Requests роутер на такие вопросы не отвечает.',
     ],
   },
   vlan: {
     tab: 'Перепутан Tagged/Untagged',
-    headline: 'Перепутан Tagged/Untagged: пакет застрял в порту свитча',
-    broken: 'Порт компьютера стоит в Tagged, а должен стоять в Untagged.',
-    plain: 'Обычный компьютер не клеит наклеек и не понимает чужих. Для него порт ставят в Untagged: пришёл без наклейки — порт наклеит сам.',
+    headline: 'Перепутан Tagged/Untagged: порт отправил пакет не в тот VLAN',
+    broken: 'Порт компьютера стоит в Tagged, а PVID у него остался 1. Нужны Untagged и PVID 10.',
+    plain: 'Обычный компьютер не клеит наклеек и не понимает чужих. Пакету без наклейки порт клеит свою, по полю PVID. Там осталась 1, и пакет уехал во VLAN 1, где роутера нет.',
     fix: [
       'Bridge, вкладка VLANs: в строке с VLAN IDs 10 перенеси порт компьютера из Tagged в Untagged.',
       'Bridge, вкладка Ports: открой этот порт и на вкладке VLAN поставь PVID 10.',
@@ -68,7 +68,7 @@ export const FAULT_TEXT: Record<FaultId, FaultText> = {
 export const STOP_TEXT: Record<StopReason, { who: string; why: string }> = {
   'no-gateway': { who: 'Остановил компьютер', why: `Шлюз ${WRONG_GATEWAY} молчит, отдать пакет некому.` },
   'no-dns': { who: 'Остановил компьютер', why: `Имя ${PLAN.siteName} есть, адреса нет, и спросить не у кого.` },
-  'tag-mismatch': { who: 'Остановил порт свитча', why: 'Порт ждёт пакет с наклейкой, а компьютер шлёт без неё.' },
+  'wrong-vlan': { who: 'Порт отправил не туда', why: 'Порт наклеил VLAN 1 по своему PVID, а роутер ждёт в VLAN 10.' },
   dropped: { who: 'Остановил Firewall', why: 'Правило drop в цепочке forward молча выбросило пакет.' },
 }
 
@@ -79,6 +79,7 @@ export const CHECK_TEXT: Record<CheckId, { button: string; target: string; done:
 
 /** Надпись на летящем пакете. */
 export function cargoText(check: CheckId, cargo: LabStep['cargo']): string {
+  if (cargo === 'dhcp') return 'дайте адрес'
   if (cargo === 'question') return 'какой адрес?'
   if (cargo === 'address') return PLAN.siteAddress
   if (cargo === 'reply') return 'ответ'
@@ -114,7 +115,7 @@ export const SCREEN: Record<FaultId, Record<CheckId, ScreenText>> = {
     site: { ok: false, browser: NO_PAGE, windows: [NO_NAME], meaning: 'Windows не смогла узнать адрес по имени.' },
   },
   vlan: {
-    ping: { ok: false, windows: ['PING: transmit failed. General failure.'], meaning: 'Адрес по DHCP не пришёл, компьютер взял себе заглушку 169.254.x.x.' },
+    ping: { ok: false, windows: ['PING: transmit failed. General failure.'], meaning: 'Просьба выдать адрес потерялась, и компьютер взял заглушку 169.254.x.x. Шлюза у него нет, поэтому сам ping даже не вышел из компьютера.' },
     site: { ok: false, browser: NO_PAGE, windows: [NO_NAME], meaning: 'Похоже на DNS, но здесь не идёт и ping. Значит, искать надо раньше, в кабеле и порту.' },
   },
   firewall: {
@@ -149,7 +150,7 @@ export function nodeTexts(settings: LabSettings): NodeText[] {
         { label: 'DNS', value: tagged ? 'нет' : (settings.dns ?? 'не указан'), bad: !settings.dns },
       ],
     },
-    { id: 'port', name: 'Порт свитча', lines: [{ label: 'VLAN 10', value: tagged ? 'Tagged' : 'Untagged', bad: tagged }] },
+    { id: 'port', name: 'Порт свитча', lines: [{ label: 'VLAN 10', value: tagged ? 'Tagged' : 'Untagged', bad: tagged }, { label: 'PVID', value: tagged ? '1' : '10', bad: tagged }] },
     { id: 'router', name: 'Роутер', lines: [{ label: 'Шлюз', value: PLAN.lanGateway, bad: false }] },
     { id: 'firewall', name: 'Firewall', lines: [{ label: 'forward', value: dropping ? 'drop' : 'accept', bad: dropping }] },
     { id: 'isp', name: 'Провайдер', lines: [{ value: PLAN.ispGateway, bad: false }] },

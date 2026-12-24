@@ -58,7 +58,7 @@ const router = (version: RosVersion): QuestStage[] => [
       choose('vlan', 'parentId', BRIDGE, {
         title: `Interface: ${PLAN.bridgeName}`,
         text: 'Окошко вешаем на мост: гости приходят через него.',
-        tip: `WinBox подставил первый интерфейс из списка, ${PLAN.wanName}. Но там провайдер, а не гости.`,
+        tip: `Смотри, что подставил WinBox. Здесь это ${PLAN.wanName}, но там провайдер, а не гости.`,
       }),
       ok('vlan', { title: 'Нажми OK', text: `Теперь у роутера два входа: ${PLAN.bridgeName} для своих и ${PLAN.guestVlanName} для гостей.` }),
     ],
@@ -177,7 +177,7 @@ const router = (version: RosVersion): QuestStage[] => [
       press('safe-off', 'bar:safe', (s) => !s.safeMode, {
         title: 'Выключи Safe Mode',
         text: 'Всё работает, страховка больше не нужна. Нажми Safe Mode ещё раз: кнопка отожмётся, а настройки останутся.',
-        tip: 'Забудешь и закроешь WinBox — роутер решит, что связь оборвалась, и отменит всё, что ты менял со страховкой.',
+        tip: 'Забудешь и закроешь WinBox — роутер решит, что связь оборвалась, и отменит всё, что сделано со страховкой.',
       }),
     ],
   },

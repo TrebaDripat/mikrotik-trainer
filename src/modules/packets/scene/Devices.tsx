@@ -68,7 +68,10 @@ export function Devices({ geo, steps, index, actors, landed }: { geo: Geometry; 
           <strong className="font-semibold">{HOSTS.camera.name}</strong>
           <AddressChip ip={PLAN.cameraAddress} className="text-sm!" />
         </p>
-        <Mac>{MAC.camera}</Mac>
+        <div className="flex items-baseline justify-between gap-2">
+          <Mac>{MAC.camera}</Mac>
+          <span className="text-sm leading-5 text-ink-2">сервер</span>
+        </div>
       </Device>
 
       <Device {...at('provider')} icon={TowerControl} name="Провайдер">

@@ -94,7 +94,7 @@ export function switchVersion(version: RosVersion) {
     const def = windowDef(w.defId)
     const id = inVersion(def, version) ? w.defId : def.counterpart
     if (!id) continue
-    openWindow(id, w.tab)
+    openWindow(id, id === w.defId ? w.tab : def.counterpartTabs?.[w.tab])
     patchWindow(`window:${id}`, { x: w.x, y: w.y, maximized: w.maximized })
   }
 }

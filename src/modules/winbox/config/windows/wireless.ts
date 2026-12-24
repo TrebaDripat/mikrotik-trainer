@@ -36,6 +36,7 @@ export const wirelessWindow: WindowDef = {
   size: { w: 900, h: 330 },
   versions: ['v6'],
   counterpart: 'wifi',
+  counterpartTabs: { 'wifi-interfaces': 'wifi', 'security-profiles': 'security', channels: 'channel', registration: 'registration', 'access-list': 'access-list', interworking: 'interworking' },
   about: 'Весь Wi-Fi в v6: сами точки доступа (WiFi Interfaces), пароли (Security Profiles) и кто сейчас подключён (Registration).',
   diff: 'В v7 с новым драйвером вместо Wireless — меню WiFi. Пароль, канал и мост там лежат отдельными профилями, а собирает их Configuration.',
   winbox4: 'Меню и вкладки те же. Новую запись создаёт кнопка New, а радио включает кнопка Enable.',

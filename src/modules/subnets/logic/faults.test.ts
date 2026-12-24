@@ -14,8 +14,8 @@ describe('лаборатория ошибок', () => {
     ['gateway', 'site', 'pc', 'no-gateway'],
     ['dns', 'ping', null, null],
     ['dns', 'site', 'pc', 'no-dns'],
-    ['vlan', 'ping', 'port', 'tag-mismatch'],
-    ['vlan', 'site', 'port', 'tag-mismatch'],
+    ['vlan', 'ping', 'port', 'wrong-vlan'],
+    ['vlan', 'site', 'port', 'wrong-vlan'],
     ['firewall', 'ping', 'firewall', 'dropped'],
     ['firewall', 'site', 'firewall', 'dropped'],
   ])('%s, %s: обрыв на %s', (fault, check, node, reason) => {

@@ -36,12 +36,12 @@ const BROKEN: Record<FaultId, Partial<LabSettings>> = {
 
 export const settingsOf = (fault: FaultId): LabSettings => ({ ...HEALTHY, ...BROKEN[fault] })
 
-export type StopReason = 'no-dns' | 'no-gateway' | 'tag-mismatch' | 'dropped'
+export type StopReason = 'no-dns' | 'no-gateway' | 'wrong-vlan' | 'dropped'
 
 export interface LabStep {
   node: NodeId
-  /** Что внутри: вопрос к DNS, ответ DNS, сам запрос, ответ на него. */
-  cargo: 'question' | 'address' | 'request' | 'reply'
+  /** Что внутри: просьба выдать адрес, вопрос к DNS, ответ DNS, сам запрос, ответ на него. */
+  cargo: 'dhcp' | 'question' | 'address' | 'request' | 'reply'
   /** На участке между портом и роутером пакет идёт с наклейкой VLAN. */
   tagged: boolean
   stop: StopReason | null
@@ -64,11 +64,14 @@ export function runCheck(check: CheckId, settings: LabSettings): LabRun {
     steps.push({ node, cargo, tagged: false, stop: reason })
     return { check, steps, stoppedAt: node, reason }
   }
-  const first = check === 'site' ? 'question' : 'request'
 
-  go('pc', first)
-  // Порт отвергает уже самый первый пакет компьютера, даже просьбу выдать адрес: до шлюза и DNS дело не доходит.
-  if (settings.port === 'tagged') return stopAt('port', first, 'tag-mismatch')
+  // Порт клеит метку по PVID, а он остался 1: в чужой VLAN уезжает уже самая первая посылка, просьба выдать адрес.
+  // Без адреса и шлюза ни ping, ни вопрос к DNS из компьютера вообще не выходят.
+  if (settings.port === 'tagged') {
+    go('pc', 'dhcp')
+    return stopAt('port', 'dhcp', 'wrong-vlan')
+  }
+  go('pc', check === 'site' ? 'question' : 'request')
 
   if (check === 'site') {
     // До DNS в своей сети шлюз не нужен, поэтому с неверным шлюзом имя всё равно находится.

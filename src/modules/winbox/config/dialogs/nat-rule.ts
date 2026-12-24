@@ -63,8 +63,9 @@ export const natRuleDialog = defineDialog<NatDraft>({
     const what = itemId === null ? 'add New NAT Rule' : 'change NAT Rule <>'
     if (toAddresses(draft.action) && draft.toAddresses && parseRanges(draft.toAddresses) === null) return expected('To Addresses', 'ip address')
     if (toPorts(draft.action) && draft.toPorts && !isPorts(draft.toPorts)) return expected('To Ports', 'integer')
-    if (draft.action === 'masquerade' && draft.chain !== 'srcnat') return `Couldn't ${what} - masquerade action must be in srcnat chain (6)`
-    if (draft.action === 'dst-nat' && draft.chain !== 'dstnat') return `Couldn't ${what} - dst-nat action must be in dstnat/output chains (6)`
+    // Отправителя меняют на выходе, получателя на входе. Точных слов RouterOS мы не видели, смысл отказа такой.
+    if (['masquerade', 'src-nat'].includes(draft.action) && draft.chain !== 'srcnat') return `Couldn't ${what} - ${draft.action} action must be in srcnat chain (6)`
+    if (['dst-nat', 'redirect'].includes(draft.action) && draft.chain !== 'dstnat') return `Couldn't ${what} - ${draft.action} action must be in dstnat chain (6)`
     return matcherError(draft, what)
   },
   save: (draft, ctx, itemId) => {

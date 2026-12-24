@@ -5,7 +5,7 @@ export interface VersionDiffRow {
   v7: string
 }
 
-/** Сводка «Что изменилось» после переключения версии. Источники - facts/moves.md, wifi.md и firewall-routes.md. */
+/** Сводка «Что изменилось» после переключения версии. */
 export const VERSION_DIFF: VersionDiffRow[] = [
   { task: 'Wi-Fi в левом меню', v6: 'Wireless, а CAPsMAN отдельным пунктом', v7: 'WiFi, и CAPsMAN тоже внутри него' },
   { task: 'Пароль Wi-Fi', v6: 'Wireless > Security Profiles', v7: 'WiFi > Security' },
@@ -19,7 +19,7 @@ export const VERSION_DIFF: VersionDiffRow[] = [
 ]
 
 export const VERSION_DIFF_NOTES: string[] = [
-  'Настройки роутера те же, переехали только кнопки. Wi-Fi придётся настроить заново: у него другой драйвер.',
+  'Адреса, DHCP, NAT и Firewall настраиваются так же. Сильнее всего изменились Wi-Fi и раздел Routing. Wi-Fi здесь придётся настроить заново: у меню WiFi другой драйвер.',
   'Если на роутере с v7 стоит старый пакет wireless, меню Wireless останется на месте.',
   'В WinBox 4 пути в меню те же, а кнопки подписаны словами: New, Enable, Remove.',
 ]

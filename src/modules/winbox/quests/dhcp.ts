@@ -46,7 +46,7 @@ export const dhcpQuest = (version: RosVersion): QuestDef =>
           }),
           wizardChoose('dhcp-setup', 'iface', BRIDGE, {
             title: `DHCP Server Interface: ${PLAN.bridgeName}`,
-            text: `Где раздавать адреса. WinBox подставил первый интерфейс из списка, ${PLAN.wanName}, но это кабель провайдера. Наши устройства живут на мосту.`,
+            text: `Где раздавать адреса. WinBox подставляет какой-нибудь интерфейс сам, здесь это ${PLAN.wanName}, кабель провайдера. А наши устройства живут на мосту.`,
             tip: 'Порт внутри моста, например ether2, не подойдёт: сервер на нём не запустится. Раздаёт всегда сам мост.',
           }),
           nextPage('iface', { title: 'Нажми Next', text: `Мастер посмотрит, какой адрес у ${PLAN.bridgeName}, и по нему подскажет ответы на следующих страницах.` }),

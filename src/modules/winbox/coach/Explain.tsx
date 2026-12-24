@@ -48,8 +48,7 @@ export function WindowInfo() {
     return (
       <Panel className="space-y-2 p-4">
         <h2 className="text-xl leading-tight font-semibold">Настрой роутер сам</h2>
-        <p className="text-[15px]">Шесть квестов: от пустого роутера до гостевого Wi-Fi. Подсвечу, куда нажимать, и объясню зачем.</p>
-        <p className="text-[15px]">Можно и без квеста: в макете нажимается всё, а сломать здесь нечего.</p>
+        <p className="text-[15px]">Шесть квестов, от пустого роутера до гостевого Wi-Fi: подсвечу, куда нажимать, и объясню зачем. Можно и без них, сломать здесь нечего.</p>
         <FocusInfo />
       </Panel>
     )

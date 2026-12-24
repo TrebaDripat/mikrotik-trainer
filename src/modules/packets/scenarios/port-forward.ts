@@ -29,7 +29,9 @@ const filterRule: RouterPage = {
   mark: 'matched',
   rows: [
     { label: 'Dst. Address', value: PLAN.cameraAddress },
+    { label: 'Protocol', value: '6 (tcp)' },
     { label: 'Dst. Port', value: PLAN.forwardInnerPort },
+    { label: 'In. Interface', value: PLAN.wanName },
     { label: 'Action', value: 'accept' },
   ],
 }
@@ -63,10 +65,10 @@ export const portForward: Scenario = {
       parcel: request({ ...phone, mac: MAC.isp }, { ...camera, mac: MAC.routerWan }),
       plain: [
         `Правило говорит: всё, что пришло на порт ${door.port}, отдай камере на порт ${camera.port}.`,
-        '«От кого» роутер не трогает: камера увидит настоящий адрес телефона.',
+        '«От кого» роутер не трогает: камера увидит адрес, с которым телефон вышел в интернет. У мобильного оператора он обычно общий на многих.',
       ],
       notes: { toIp: 'Камера, адрес из правила', toPort: 'Порт камеры, из правила', fromMac: STALE_MAC, toMac: STALE_MAC },
-      winbox: { path: 'IP > Firewall, вкладка NAT', note: `Chain dstnat, Dst. Port ${door.port}, Action dst-nat, To Addresses ${camera.ip}, To Ports ${camera.port}.` },
+      winbox: { path: 'IP > Firewall, вкладка NAT', note: `Chain dstnat, Protocol 6 (tcp), Dst. Port ${door.port}, In. Interface ${PLAN.wanName}, Action dst-nat, To Addresses ${camera.ip}, To Ports ${camera.port}.` },
       page: notebook(true, 'written'),
     },
     {
@@ -77,7 +79,7 @@ export const portForward: Scenario = {
       stamp: 'accept',
       parcel: request({ ...phone, mac: MAC.isp }, { ...camera, mac: MAC.routerWan }),
       plain: [
-        `Фильтр стоит после переклейки. Порт ${door.port} он не увидит никогда, только ${camera.ip} и порт ${camera.port}.`,
+        `Получателя роутер меняет до фильтра. Порт ${door.port} фильтр не увидит никогда, только ${camera.ip} и порт ${camera.port}.`,
         `Поэтому в разрешающем правиле пиши ${camera.port}. С ${door.port} оно не сработает.`,
       ],
       notes: { toIp: 'Это Dst. Address', toPort: 'Это Dst. Port', fromMac: STALE_MAC, toMac: STALE_MAC },

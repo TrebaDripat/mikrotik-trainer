@@ -52,7 +52,7 @@ export const masquerade: Scenario = {
         'Роутер клеит сверху свой белый адрес, а в тетрадь пишет, чья это посылка на самом деле.',
       ],
       notes: { fromIp: 'Белый адрес роутера', fromPort: 'Обычно остаётся прежним', fromMac: 'Старый, сменится на выходе', toMac: 'Старый, сменится на выходе' },
-      winbox: { path: 'IP > Firewall, вкладка NAT', note: `Правило: Chain srcnat, Out. Interface ${PLAN.wanName}, Action masquerade.` },
+      winbox: { path: 'IP > Firewall, вкладка NAT', note: `Правило: Chain srcnat, Out. Interface ${PLAN.wanName}, Action masquerade. Filter Rules проверили посылку раньше, ещё с серым адресом.` },
       page: notebook(true, 'written'),
     },
     {

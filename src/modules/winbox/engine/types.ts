@@ -124,6 +124,8 @@ export interface WindowDef {
   diff?: string
   /** Окно с тем же смыслом в другой версии: при переключении v6/v7 откроется вместо этого (wireless и wifi). */
   counterpart?: string
+  /** Какая его вкладка отвечает какой здешней: Security Profiles и Security. Остальные откроются на первой. */
+  counterpartTabs?: Record<string, string>
   /** Где то же самое в WinBox 4. */
   winbox4?: string
 }

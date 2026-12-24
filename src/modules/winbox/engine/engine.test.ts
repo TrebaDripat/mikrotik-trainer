@@ -6,7 +6,7 @@ import { useApp } from '@/store'
 import { DIALOGS, WINDOWS } from '../config/registry'
 import { clickTarget, currentCtx, currentSnapshot, openDialog, openWindow, saveComment, setField, startQuest } from './actions'
 import { nextMove, playQuest } from './driver'
-import { questDef } from './lookup'
+import { questDef, windowDef } from './lookup'
 import { questProgress } from './progress'
 
 const app = () => useApp.getState()
@@ -54,6 +54,27 @@ describe('квест NAT', () => {
     expect(app().nudge?.text).toContain('Chain: srcnat')
     clickTarget('dlg:nat-rule/btn:cancel')
     expect(now().at).toBe('win:firewall/nat/btn:add')
+  })
+})
+
+describe('переключатель версий', () => {
+  const lists = () => app().windows.map((w) => [w.key, w.tab])
+
+  it('меняет Wireless на WiFi и открывает ту же по смыслу вкладку, остальные списки оставляет', () => {
+    for (const target of ['menu:bridge', 'win:bridge/tab:ports', 'menu:wireless', 'win:wireless/tab:security-profiles', 'bar:version']) clickTarget(target)
+    expect(app().version).toBe('v7')
+    expect(lists()).toEqual([['window:bridge', 'ports'], ['window:wifi', 'security']])
+    clickTarget('bar:version')
+    expect(lists()).toEqual([['window:bridge', 'ports'], ['window:wireless', 'security-profiles']])
+  })
+
+  it('вкладки-пары есть в обоих окнах', () => {
+    for (const id of ['wireless', 'wifi']) {
+      const { tabs, counterpart, counterpartTabs = {} } = windowDef(id)
+      const [here, there] = [tabs, windowDef(counterpart!).tabs].map((list) => list.map((tab) => tab.id))
+      expect(here).toEqual(expect.arrayContaining(Object.keys(counterpartTabs)))
+      expect(there).toEqual(expect.arrayContaining(Object.values(counterpartTabs)))
+    }
   })
 })
 

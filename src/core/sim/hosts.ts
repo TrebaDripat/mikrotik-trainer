@@ -111,6 +111,10 @@ export function addressTrouble(world: World, id: HostId): Trouble | null {
       return stop(`${wire} ${port} не принял кадр.`, `${wire} ${port} выбрасывает кадры ${who.of}: так настроено поле Frame Types.`, `Bridge > Ports, ${port} > вкладка VLAN: Frame Types — admit all.`)
     case 'port-not-tagged':
       return stop(`Мост не ждал метку ${vlan} на ${port}.`, `${port} шлёт кадры с меткой ${vlan}, но в Tagged его нет, и мост их выбрасывает.`, `Bridge > VLANs, строка с VLAN IDs ${vlan}: добавь ${port} в Tagged.`)
+    case 'replies-tagged':
+      return stop(`${port} отдаёт ответы с меткой ${vlan}.`, `${wire} ${port} стоит в Tagged для VLAN ${vlan}: ответы уходят с меткой, и обычное устройство их не понимает.`, `Bridge > VLANs, строка с VLAN IDs ${vlan}: перенеси ${port} из Tagged в Untagged.`)
+    case 'bridge-rejects':
+      return stop(`${bridgeName} не пустил кадр к роутеру.`, `Кадры ${who.of} дошли до моста, но самому роутеру он их не отдаёт: Frame Types на мосту пускает только кадры с меткой.`, `Bridge > Bridge, ${bridgeName} > вкладка VLAN: Frame Types — admit all.`)
     case 'bridge-not-tagged': {
       const row = config.bridgeVlans.some((item) => !item.disabled && item.vlanIds.split(',').map((text) => text.trim()).includes(String(vlan)))
       const self = version === 'v7' ? ' В 7.16 и новее роутер обычно вписывает его сам.' : ''

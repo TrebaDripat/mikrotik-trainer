@@ -51,7 +51,7 @@ export const natQuest = (version: RosVersion): QuestDef =>
         steps: [
           look('see', (s) => `win:firewall/nat/row:${rules.good(s)?.id ?? ''}`, {
             title: 'Найди строку masquerade',
-            text: 'В списке должна стоять строка: masquerade, srcnat, а в колонке Out. Interface — ether1-wan. Когда кто-нибудь пойдёт в интернет, счётчик Packets начнёт расти.',
+            text: 'В списке должна стоять строка: masquerade, srcnat, а в колонке Out. Interface — ether1-wan. На живом роутере счётчик Packets начнёт расти, как только кто-нибудь пойдёт в интернет. В тренажёре он всегда 0.',
           }),
         ],
       },

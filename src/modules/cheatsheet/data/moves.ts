@@ -8,7 +8,7 @@ export const MOVE_GROUPS: MoveGroup[] = [
   { id: 'same', title: 'Осталось на месте', words: 'не изменилось' },
 ]
 
-/** RouterOS v6 -> RouterOS v7. Источники и оговорки: docs/specs/trainer/facts/moves.md. */
+/** RouterOS v6 -> RouterOS v7. */
 export const MOVES: MoveRow[] = [
   // ---------- Wi-Fi ----------
   {

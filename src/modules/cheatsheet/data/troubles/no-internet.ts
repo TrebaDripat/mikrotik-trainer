@@ -102,10 +102,10 @@ export const noInternet: Trouble = {
         title: 'Firewall не режет своих',
         path: ['IP', 'Firewall', 'Filter Rules'],
         open: { window: 'firewall', tab: 'filter' },
-        text: 'У каждого drop в цепочке forward есть условие. Здесь это `In. Interface`: ether1-wan, то есть «только снаружи».',
+        text: 'Здесь drop касается только `In. Interface`: ether1-wan, то есть «только снаружи». Если у тебя в конце forward стоит drop без условий, выше него должен быть accept для своих.',
         picture: { kind: 'list', title: 'Firewall', columns: ['#', 'Action', 'Chain', 'In. Interface'], rows: [{ cells: ['7', 'drop', 'forward', 'ether1-wan'], comment: 'drop all from WAN to LAN' }] },
         otherwise: [
-          { see: 'drop в forward, а колонки пустые', text: 'Открой правило. Стоит `Connection State`: invalid — всё в порядке. Условий нет совсем — оно режет всех, и своих тоже: выключи его красным крестиком и проверь интернет.' },
+          { see: 'drop в forward, а колонки пустые', text: 'Открой правило. Стоит `Connection State`: invalid — всё в порядке. Условий нет совсем — тоже нормально, если правило последнее, а выше есть accept для своих. Нет accept — добавь: `Chain`: forward, `In. Interface`: bridge-lan, `Out. Interface`: ether1-wan, `Action`: accept, и перетащи выше запрета. Сам drop не выключай: он закрывает сеть снаружи.' },
           { see: 'Красная строка', sample: { flags: 'I', cells: ['drop'], look: 'invalid' }, text: 'Правило ссылается на интерфейс, которого уже нет или который ушёл в мост. Открой и выбери заново.' },
         ],
         check: 'lan-to-wan',

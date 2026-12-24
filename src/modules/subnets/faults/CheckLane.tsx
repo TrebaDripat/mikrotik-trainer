@@ -63,7 +63,7 @@ export function CheckLane({ run, index, autoPlay, onIndex, onStart }: { run: Lab
               {stop && (
                 <span aria-hidden className="absolute top-1/2 left-[calc(50%+50px)] z-10 w-51 -translate-y-1/2 rounded-lg bg-bad-soft px-2.5 py-1.5 text-sm leading-snug text-bad max-lg:hidden min-[1400px]:left-[calc(50%+72px)] min-[1400px]:w-60 min-[1400px]:px-3 min-[1400px]:py-2">
                   <strong className="block min-[1400px]:text-[15px]">{stop.who}</strong>
-                  {step.stop === 'tag-mismatch' ? <TagMismatch /> : stop.why}
+                  {step.stop === 'wrong-vlan' ? <WrongVlan /> : stop.why}
                 </span>
               )}
             </li>
@@ -74,14 +74,14 @@ export function CheckLane({ run, index, autoPlay, onIndex, onStart }: { run: Lab
   )
 }
 
-/** Чего ждал порт и что ему принесли: несовпадение наклеек видно, а не описано. */
-function TagMismatch() {
+/** Какую наклейку порт поклеил и какая нужна: ошибку видно, а не только написано. */
+function WrongVlan() {
   return (
     <span className="mt-1 flex flex-wrap items-center gap-1">
-      ждал
+      наклеил
+      <span className="rounded-[3px] border border-bad px-1 text-[13px] leading-4 font-semibold">VLAN 1</span>
+      нужна
       <Sticker vlan={10} />
-      пришло
-      <span className="rounded-[3px] border border-dashed border-bad px-1 text-[13px] leading-4">пусто</span>
     </span>
   )
 }

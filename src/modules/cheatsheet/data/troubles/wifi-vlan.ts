@@ -51,7 +51,7 @@ const guestV7: WifiStep = {
 export const wifiVlan: Trouble = {
   id: 'wifi-vlan',
   title: 'Отвалился Wi-Fi после включения VLAN Filtering',
-  about: 'Сеть видно, пароль подходит, а адреса нет. Интернет нужен прямо сейчас — сними `VLAN Filtering` на мосту: станет как было, и разбирайся спокойно.',
+  about: 'Сеть видно, пароль подходит, а адреса нет. Интернет нужен прямо сейчас — выключи гостевой Wi-Fi и сними `VLAN Filtering` на мосту. Без этой галочки метки не работают, и гости оказались бы в домашней сети.',
   after: 'Всё сходится, а адреса нет? Пройди список про 169.254.x.x: дальше ищут уже DHCP.',
   steps: (version) => [
     {
@@ -62,7 +62,7 @@ export const wifiVlan: Trouble = {
       text: 'Щёлкни не по IP, а по `MAC Address` в строке роутера и нажми `Connect`. Так пускает и без рабочего IP.',
       picture: { kind: 'list', title: 'WinBox', columns: ['MAC Address', 'IP Address', 'Identity'], rows: [{ cells: ['4C:5E:0C:AA:BB:02', '192.168.88.1', 'MikroTik'] }] },
       otherwise: [
-        { see: 'Вошёл', text: 'Открой `Bridge > Bridge`, двойной щелчок по мосту, вкладка `VLAN`, сними `VLAN Filtering` и нажми `OK`.' },
+        { see: 'Вошёл', text: 'Открой `Bridge > Bridge`, двойной щелчок по мосту, вкладка `VLAN`, сними `VLAN Filtering` и нажми `OK`. Гостевой Wi-Fi на это время выключи.' },
         { see: 'Роутера в списке нет', text: 'Воткни кабель в другой порт и обнови список. Последнее средство — сброс настроек.' },
       ],
     },

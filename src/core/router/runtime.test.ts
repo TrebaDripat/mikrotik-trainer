@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { HOST_IDS, PLAN } from '@/shared/net/plan'
-import { updateItem } from './edit'
+import { addItem, updateItem } from './edit'
 import { createInitialConfig } from './initial'
 import { stateAfter, stateBefore } from './presets'
 import { buildRuntime, ifaceFlags, runtimeOf } from './runtime'
@@ -90,6 +90,38 @@ describe('типовые ошибки с VLAN', () => {
   it('чужой PVID уводит ноутбук в гостевую сеть', () => {
     const config = updateItem(stateAfter('vlan', 'v6'), 'bridgePorts', 'port:1', { pvid: 20 })
     expect(buildRuntime(config, 'v6').hosts.laptop).toMatchObject({ vlan: 20, gateway: PLAN.guestGateway })
+  })
+})
+
+describe('метки в обратную сторону', () => {
+  it('порт в Tagged для своего PVID: запрос доходит, а ответ устройство не поймёт', () => {
+    const config = updateItem(stateAfter('vlan', 'v6'), 'bridgeVlans', 'bridge-vlan:1', { tagged: ['bridge:1', 'ether5', 'vap:1'], untagged: [] })
+    const runtime = buildRuntime(config, 'v6')
+    expect(runtime.hosts.guest).toMatchObject({ source: 'apipa', problem: 'replies-tagged' })
+    const row = runtime.bridgeVlans.find((item) => item.id === 'bridge-vlan:1')
+    expect(row?.currentTagged).toContain('vap:1')
+    expect(row?.currentUntagged).not.toContain('vap:1')
+  })
+
+  it('мост, который принимает только кадры с меткой, отрезает домашние устройства от роутера', () => {
+    const config = updateItem(stateAfter('vlan', 'v7'), 'ifaces', 'bridge:1', { frameTypes: 'admit only VLAN tagged' })
+    const { hosts } = buildRuntime(config, 'v7')
+    expect(hosts.laptop.problem).toBe('bridge-rejects')
+    expect(hosts.guest.problem).toBeNull()
+  })
+})
+
+describe('маршруты в одну сеть', () => {
+  it.each([
+    ['v6', 'DAS', 'S'],
+    ['v7', 'DAd', 's'],
+  ] as const)('%s: работает маршрут с меньшим Distance, запасной стоит без буквы A', (version, first, second) => {
+    const config = addItem(stateAfter('base', version), 'routes', { id: 'route:1', dstAddress: '0.0.0.0/0', gateway: PLAN.ispGateway, distance: 5, checkGateway: '', disabled: false, comment: '' })
+    const defaults = buildRuntime(config, version).routes.filter((route) => route.dstAddress === '0.0.0.0/0')
+    expect(defaults.map((route) => [route.flags, route.active])).toEqual([
+      [first, true],
+      [second, false],
+    ])
   })
 })
 

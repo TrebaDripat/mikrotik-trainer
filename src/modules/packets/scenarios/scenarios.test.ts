@@ -134,7 +134,7 @@ describe('NAT', () => {
   it('фильтр видит внутренний адрес и порт, а не 8080', () => {
     const filter = step('port-forward', 'filter')
     expect(ends(filter).to).toBe(`${PLAN.cameraAddress}:80`)
-    expect(filter.page.rows.map((row) => row.value)).toEqual([PLAN.cameraAddress, '80', 'accept'])
+    expect(filter.page.rows.map((row) => row.value)).toEqual([PLAN.cameraAddress, '6 (tcp)', '80', PLAN.wanName, 'accept'])
     expect(changedFields(scenarioById('port-forward').steps, 2)).toEqual([])
   })
 

@@ -6,7 +6,7 @@ import { createQuestSlice, type QuestSlice } from './quests'
 import { createRouterSlice, type RouterSlice } from './router'
 import { createWinboxSlice, type WinboxSlice } from './winbox'
 
-/** Единое состояние приложения: роутер, окна WinBox, квесты и учебные модули живут в одном хранилище. */
+/** Единое состояние приложения: роутер, окна WinBox, квесты, теория и стенд живут в одном хранилище. */
 export type AppState = RouterSlice & QuestSlice & WinboxSlice & PacketsSlice & SubnetsSlice
 
 export const useApp = create<AppState>()(
@@ -22,7 +22,7 @@ export const useApp = create<AppState>()(
       // Поменялась форма данных - подними version: старое сохранение будет отброшено, а не сломает приложение.
       name: 'mikrotik-trainer',
       version: 1,
-      partialize: ({ version, config, completed }) => ({ version, config, completed }),
+      partialize: ({ version, config, completed, activeQuest }) => ({ version, config, completed, activeQuest }),
     },
   ),
 )

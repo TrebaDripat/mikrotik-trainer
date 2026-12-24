@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from 'react'
 import { CircleCheck, X } from 'lucide-react'
 import { LiveMap } from '@/core/live-map/LiveMap'
 import type { RosVersion } from '@/core/router/types'
+import { cx } from '@/shared/cx'
 import { questInfo, QUESTS, type QuestId } from '@/shared/quests'
 import { Button, IconButton, Panel } from '@/shared/ui'
 import { useApp } from '@/store'
@@ -40,7 +41,10 @@ function OtherVersion({ id, version }: { id: QuestId; version: RosVersion }) {
 /** Квесты, которые в v6 и v7 проходят совсем по-разному: предлагаем пройти и второй вариант. */
 const TWO_WAYS: QuestId[] = ['wifi', 'vlan']
 
-/** Итог: что получилось, что запомнить и куда дальше. */
+/**
+ * Итог: что получилось, что запомнить и куда дальше. Живая схема встаёт между двумя панелями:
+ * главное событие - пакет, который побежал сразу после квеста, и его видно без прокрутки на любом экране.
+ */
 function Finished({ id, version }: { id: QuestId; version: RosVersion }) {
   const { outro, compare } = questDef(id, version)
   const other = version === 'v6' ? 'v7' : 'v6'
@@ -52,45 +56,49 @@ function Finished({ id, version }: { id: QuestId; version: RosVersion }) {
     </Button>
   )
   return (
-    <Panel aria-label="Квест пройден" className="space-y-3 p-4">
-      <h2 className="text-xl leading-tight font-semibold">
-        <span className="flex items-center gap-2 text-[15px] text-ok">
-          <CircleCheck aria-hidden className="size-5" />
-          Квест пройден в RouterOS {version}
-        </span>
-        {questInfo(id).title}
-      </h2>
-      <ul className="list-disc space-y-1.5 pl-5 text-[15px] marker:text-ink-3">
-        {outro.map((line) => (
-          <li key={line}>
-            <Words>{line}</Words>
-          </li>
-        ))}
-      </ul>
-      {compare && <p className="text-[15px]">Ниже, под схемой, таблица: где это в v6 и где в v7.</p>}
-      {next && (
-        <p className="text-sm text-ink-2">
-          Дальше: <b className="font-semibold text-ink">{next.title}</b>
-        </p>
-      )}
-      <div className="flex flex-wrap items-center gap-2">
-        {next ? (
-          <Button look="primary" onClick={() => beginQuest(next.id, version)}>
-            Следующий квест
-          </Button>
-        ) : (
-          otherWay
+    <>
+      <Panel aria-label="Квест пройден" className="order-1 px-4 py-3">
+        <h2 className="text-xl leading-tight font-semibold">
+          <span className="flex items-center gap-2 text-[15px] text-ok">
+            <CircleCheck aria-hidden className="size-5" />
+            Квест пройден в RouterOS {version}
+          </span>
+          {questInfo(id).title}
+        </h2>
+      </Panel>
+      <Panel aria-label="Что запомнить" className="order-3 space-y-3 p-4">
+        <ul className="list-disc space-y-1.5 pl-5 text-[15px] marker:text-ink-3">
+          {outro.map((line) => (
+            <li key={line}>
+              <Words>{line}</Words>
+            </li>
+          ))}
+        </ul>
+        {compare && <p className="text-[15px]">Ниже таблица: где это в v6 и где в v7.</p>}
+        {next && (
+          <p className="text-sm text-ink-2">
+            Дальше: <b className="font-semibold text-ink">{next.title}</b>
+          </p>
         )}
-        <QuietButton onClick={dismissFinish}>К списку квестов</QuietButton>
-        {next && otherWay}
-      </div>
-    </Panel>
+        <div className="flex flex-wrap items-center gap-2">
+          {next ? (
+            <Button look="primary" onClick={() => beginQuest(next.id, version)}>
+              Следующий квест
+            </Button>
+          ) : (
+            otherWay
+          )}
+          <QuietButton onClick={dismissFinish}>К списку квестов</QuietButton>
+          {next && otherWay}
+        </div>
+      </Panel>
+    </>
   )
 }
 
-function VersionSummary({ version }: { version: RosVersion }) {
+function VersionSummary({ version, className }: { version: RosVersion; className?: string }) {
   return (
-    <Panel aria-labelledby="coach-version-diff" className="space-y-2 p-4">
+    <Panel aria-labelledby="coach-version-diff" className={cx('space-y-2 p-4', className)}>
       <div className="flex items-center justify-between">
         <h2 id="coach-version-diff" className="text-[17px] font-semibold">
           Что изменилось
@@ -130,17 +138,17 @@ export function CoachPanel() {
   }, [active?.id, subject, version])
 
   return (
-    <div ref={column} className="flex h-full flex-col gap-3 overflow-y-auto *:shrink-0">
+    <div ref={column} className="flex h-full flex-col gap-3 overflow-y-auto [scrollbar-width:thin] *:shrink-0">
       {now && <StepView now={now} />}
       {active && !now && <OtherVersion id={active.id} version={active.version} />}
       {finished && <Finished id={finished.id} version={finished.version} />}
-      {switched && !now && <VersionSummary version={version} />}
+      {switched && !now && <VersionSummary version={version} className={cx(finished && 'order-5')} />}
       {free && <WindowInfo />}
       {free && <QuestList />}
       {/* Схема стоит на своём месте при любой колонке: иначе она пропустит полёт пакета после квеста. */}
-      <LiveMap />
+      <LiveMap className={cx(finished && 'order-2')} />
       {compare && (
-        <Panel className="p-4">
+        <Panel className="order-4 p-4">
           <CompareTable caption="Где это в RouterOS v6 и где в v7" rows={compare} version={version} />
         </Panel>
       )}

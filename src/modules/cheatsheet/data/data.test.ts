@@ -45,8 +45,8 @@ const WINDOW_LABELS: Record<string, string> = {
   wireless: 'Wireless',
   wifi: 'WiFi',
 }
-/** Есть в жизни, но в меню тренажёра не нарисовано. */
-const NOT_IN_TRAINER = ['NTP Server']
+/** В v6 пункт появляется только с дополнительным пакетом, поэтому в меню тренажёра его нет. */
+const NEEDS_PACKAGE: Record<RosVersion, string[]> = { v6: ['NTP Server'], v7: [] }
 
 const places: { from: string; version: RosVersion; place: Place }[] = [
   ...MOVES.flatMap((row) => VERSIONS.map((version) => ({ from: `${row.id}:${version}`, version, place: 'both' in row ? row.both : row[version] }))),
@@ -84,7 +84,7 @@ describe('дороги и кнопки', () => {
     const item = MENU[version].find((entry) => entry.label === first)
     expect(item, first).toBeDefined()
     // Путь из одного слова - это весь раздел меню.
-    if (item?.children && second && !NOT_IN_TRAINER.includes(second)) expect(item.children.map((child) => child.label)).toContain(second)
+    if (item?.children && second && !NEEDS_PACKAGE[version].includes(second)) expect(item.children.map((child) => child.label)).toContain(second)
   })
 
   const links = places.flatMap(({ from, version, place }) => (place.open ? [{ from, version, path: place.path, open: place.open as TrainerLink }] : []))
@@ -116,9 +116,9 @@ describe('списки проверок', () => {
 
 describe('правда', () => {
   it('флаги маршрутов те же, что показывает роутер тренажёра', () => {
-    const route = (n: number, gateway: string): StaticRoute => ({ id: `routes:${n}`, dstAddress: `10.${n}.0.0/16`, gateway, distance: 1, checkGateway: '', disabled: false, comment: '' })
+    const route = (n: number, net: number, gateway: string, distance = 1): StaticRoute => ({ id: `routes:${n}`, dstAddress: `10.${net}.0.0/16`, gateway, distance, checkGateway: '', disabled: false, comment: '' })
     for (const version of VERSIONS) {
-      const config = { ...stateAfter('base', version), routes: [route(1, '192.168.88.7'), route(2, '172.16.0.1')] }
+      const config = { ...stateAfter('base', version), routes: [route(1, 1, '192.168.88.7'), route(2, 1, '192.168.88.8', 5), route(3, 2, '172.16.0.1')] }
       const seen = new Set(runtimeOf(config, version).routes.map((item) => item.flags))
       expect(new Set(ROUTE_FLAGS.map((row) => row[version]))).toEqual(seen)
     }

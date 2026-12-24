@@ -92,6 +92,10 @@ export type HostProblem =
   | 'frames-rejected'
   /** Порт шлёт кадры с меткой, но не вписан в Tagged. */
   | 'port-not-tagged'
+  /** Порт вписан в Tagged для VLAN своего же PVID: ответы уходят с меткой, и обычное устройство их не понимает. */
+  | 'replies-tagged'
+  /** Frame Types на самом мосту: к процессору роутера он пускает только кадры с меткой. */
+  | 'bridge-rejects'
   /** Сам мост не вписан в Tagged: до процессора роутера кадры VLAN не доходят. */
   | 'bridge-not-tagged'
   | 'no-vlan-interface'
@@ -235,7 +239,9 @@ function bridgeVlanTable(config: RouterConfig, version: RosVersion, ports: Runti
     const bridge = ifaceById(config, bridgeId)
     if (bridge?.kind !== 'bridge' || !bridge.vlanFiltering) return []
     const own = bridge.pvid === vlan && bridge.frameTypes !== 'admit only VLAN tagged' ? [bridge.id] : []
-    const members = ports.filter((port) => port.bridgeId === bridgeId && port.pvid === vlan && !port.disabled && port.frameTypes !== 'admit only VLAN tagged')
+    // Кто вписан в Tagged руками, того PVID в Untagged уже не добавит.
+    const tagged = (id: string) => isTaggedMember(config, version, bridgeId, id, vlan)
+    const members = ports.filter((port) => port.bridgeId === bridgeId && port.pvid === vlan && !port.disabled && port.frameTypes !== 'admit only VLAN tagged' && !tagged(port.ifaceId))
     return [...own, ...members.map((port) => port.ifaceId).filter(visible)]
   }
   const rows: RuntimeBridgeVlan[] = config.bridgeVlans.map((row) => {
@@ -298,7 +304,8 @@ function locate(config: RouterConfig, version: RosVersion, ports: RuntimeBridgeP
   const rejected = tag === null ? port.frameTypes === 'admit only VLAN tagged' : port.frameTypes === 'admit only untagged and priority tagged'
   if (rejected) return { vlan, serviceIfaceId: null, problem: 'frames-rejected' }
   if (tag !== null && !isTaggedMember(config, version, bridge.id, portId, tag)) return { vlan, serviceIfaceId: null, problem: 'port-not-tagged' }
-  if (vlan === bridge.pvid) return { vlan, serviceIfaceId: bridge.id, problem: null }
+  if (tag === null && isTaggedMember(config, version, bridge.id, portId, vlan)) return { vlan, serviceIfaceId: null, problem: 'replies-tagged' }
+  if (vlan === bridge.pvid) return { vlan, serviceIfaceId: bridge.id, problem: bridge.frameTypes === 'admit only VLAN tagged' ? 'bridge-rejects' : null }
   const place = onVlan(bridge.id, vlan)
   if (place.problem === null && !isTaggedMember(config, version, bridge.id, bridge.id, vlan)) return { ...place, problem: 'bridge-not-tagged' }
   return place
@@ -368,10 +375,15 @@ export function buildRuntime(config: RouterConfig, version: RosVersion): RouterR
       comment: '',
     })
   }
+  // Из нескольких маршрутов в одну сеть работает тот, у которого Distance меньше. Остальные записаны и ждут.
+  const reaches = (gateway: string) => addresses.some((item) => live(item) && inCidr(gateway, item.address))
+  const rivals = [...routes, ...config.routes.filter((route) => !route.disabled && reaches(route.gateway))]
   for (const route of config.routes) {
-    const reachable = addresses.some((item) => live(item) && inCidr(route.gateway, item.address))
-    const flags = route.disabled ? `X${letter.static}` : reachable ? `A${letter.static}` : version === 'v6' ? 'S' : 'Is'
-    routes.push({ id: route.id, dstAddress: route.dstAddress, gateway: route.gateway, distance: route.distance, flags, active: !route.disabled && reachable, dynamic: false, prefSource: '', disabled: route.disabled, comment: route.comment })
+    const reachable = reaches(route.gateway)
+    const beaten = rivals.some((other) => other.dstAddress === route.dstAddress && other.distance < route.distance)
+    const active = !route.disabled && reachable && !beaten
+    const flags = route.disabled ? `X${letter.static}` : active ? `A${letter.static}` : reachable || version === 'v6' ? letter.static : `I${letter.static}`
+    routes.push({ id: route.id, dstAddress: route.dstAddress, gateway: route.gateway, distance: route.distance, flags, active, dynamic: false, prefSource: '', disabled: route.disabled, comment: route.comment })
   }
 
   // Устройства сети: кто куда воткнут, в каком VLAN и какой адрес получил.

@@ -2,7 +2,7 @@ import { useCallback } from 'react'
 import { Panel, PlainTalk } from '@/shared/ui'
 import { useApp } from '@/store'
 import { roomOf, type DeviceId } from '../logic/rooms'
-import { headline, plainTalk, SPECIAL_MASKS, TRY_IT } from '../texts/rooms'
+import { headline, plainTalk, SPECIAL_MASKS, TRY_IT, WALL_NOTE } from '../texts/rooms'
 import { DeviceTable } from './DeviceTable'
 import { FloorPlan } from './FloorPlan'
 import { MaskSlider } from './MaskSlider'
@@ -42,6 +42,7 @@ export function RoomsSection() {
           </Panel>
           <PlainTalk>
             <p>{plainTalk(prefix)}</p>
+            {prefix > 24 && <p className="text-[15px]">{WALL_NOTE}</p>}
           </PlainTalk>
         </div>
       </div>

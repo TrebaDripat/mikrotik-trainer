@@ -49,7 +49,7 @@ export const filterRuleDialog = defineDialog<FilterDraft>({
         { kind: 'info', key: 'rejectWith', label: 'Reject With', when: (d) => d.action === 'reject', value: () => 'icmp network unreachable', hint: 'Каким ответом сообщить отправителю об отказе.' },
       ],
     },
-    { id: 'statistics', label: 'Statistics', stub: 'Сколько пакетов поймало правило. Ноль, хотя ты только что пробовал, значит, что до правила никто не дошёл или условие не совпало.' },
+    { id: 'statistics', label: 'Statistics', stub: 'Сколько пакетов поймало правило. Ноль сразу после попытки значит, что до правила никто не дошёл или условие не совпало.' },
   ],
   create: (ctx) => {
     const { id: _id, ...draft } = filterRule(ctx.config, {})

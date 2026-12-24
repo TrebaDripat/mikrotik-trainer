@@ -37,7 +37,8 @@ export const wifiWindow: WindowDef = {
   size: { w: 900, h: 330 },
   versions: ['v7'],
   counterpart: 'wireless',
-  about: 'Весь Wi-Fi в v7 с новым драйвером. На вкладке WiFi — сами радио, а пароль, канал и мост лежат отдельными профилями на соседних вкладках.',
+  counterpartTabs: { wifi: 'wifi-interfaces', security: 'security-profiles', channel: 'channels', registration: 'registration', 'access-list': 'access-list', interworking: 'interworking' },
+  about: 'Весь Wi-Fi в v7 с новым драйвером: пакет wifi-qcom или wifi-qcom-ac, раньше он назывался wifiwave2. На вкладке WiFi — сами радио, а пароль, канал и мост лежат отдельными профилями на соседних вкладках.',
   diff: 'В v6 это меню Wireless. Там канал и SSID вписывали прямо в wlan1, а пароль лежал в Security Profiles.',
   winbox4: 'Меню и вкладки те же. Новую запись создаёт кнопка New, а радио включает кнопка Enable.',
   tabs: [

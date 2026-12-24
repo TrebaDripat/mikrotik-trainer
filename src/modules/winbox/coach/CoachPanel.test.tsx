@@ -44,7 +44,7 @@ describe('квеста нет', () => {
     render(<CoachPanel />)
     const items = within(screen.getByRole('region', { name: 'Квесты' })).getAllByRole('listitem')
     expect(items).toHaveLength(6)
-    expect(items[0]).toHaveTextContent('Пройти ещё раз')
+    expect(items[0]).toHaveTextContent('Ещё раз')
     expect(items[0]).toHaveTextContent('Пройден')
     expect(items[1]).toHaveAttribute('aria-current', 'step')
     expect(items[2]).toHaveTextContent('Пройден в v7')

@@ -144,6 +144,8 @@ const cases: Case[] = [
 
   // Гости и VLAN
   { name: 'мост не в Tagged', after: 'vlan', break: (c) => updateItem(c, 'bridgeVlans', 'bridge-vlan:1', { tagged: ['ether5'] }), probe: 'guest-internet', at: 'router', summary: /моста нет в Tagged для VLAN 20/, fix: /VLAN IDs 20: добавь bridge-lan в Tagged/ },
+  { name: 'точка гостей вписана в Tagged вместо Untagged', after: 'vlan', only: 'v6', break: (c) => updateItem(c, 'bridgeVlans', 'bridge-vlan:1', { tagged: ['bridge:1', 'ether5', 'vap:1'], untagged: [] }), probe: 'guest-internet', at: 'router', summary: /ответы уходят с меткой/, fix: /перенеси wlan-guest из Tagged в Untagged/ },
+  { name: 'мост принимает только кадры с меткой', after: 'vlan', break: (c) => updateItem(c, 'ifaces', 'bridge:1', { frameTypes: 'admit only VLAN tagged' }), probe: 'laptop-internet', at: 'router', summary: /самому роутеру он их не отдаёт/, fix: /Frame Types — admit all/ },
   { name: 'VLAN Filtering выключен', after: 'vlan', only: 'v6', break: (c) => updateItem(c, 'ifaces', 'bridge:1', { vlanFiltering: false }), probe: 'guest-isolation', at: null, summary: /в одной сети с домашними/, fix: /поставь галочку VLAN Filtering/ },
   { name: 'PVID гостей не поставлен', after: 'vlan', only: 'v6', break: (c) => updateItem(c, 'bridgePorts', 'port:6', { pvid: 1 }), probe: 'guest-isolation', at: null, summary: /в одной сети/, fix: /wlan-guest > вкладка VLAN: PVID 20/ },
   { name: 'VLAN ID в Datapath пустой', after: 'vlan', only: 'v7', break: (c) => updateItem(c, 'wifiDatapaths', 'wifi-dp:2', { vlanId: null }), probe: 'guest-isolation', at: null, summary: /в одной сети/, fix: /впиши VLAN ID 20/ },
