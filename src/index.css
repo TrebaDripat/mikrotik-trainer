@@ -1,0 +1,86 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/golos-text';
+@import '@fontsource-variable/jetbrains-mono';
+
+/*
+ * Мир интерфейса - серверная: светлый холодный фон, чернильная шапка стойки и жёлтая маркировочная лента,
+ * которой подписывают кабели. Лента означает только одно: «ты здесь» или «нажми сюда».
+ * Цвет кабеля - это данные: VLAN 10 синий, VLAN 20 оранжевый, интернет фиолетовый, локалка зелёная.
+ */
+@theme {
+  --font-sans: 'Golos Text Variable', 'Segoe UI', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', Consolas, monospace;
+
+  --color-ground: #e9eef0;
+  --color-paper: #ffffff;
+  --color-sunken: #f4f7f8;
+  --color-line: #cdd7dc;
+  --color-ink: #17232b;
+  --color-ink-2: #43535e;
+  --color-ink-3: #5c6d78;
+  --color-steel: #a9b9c3;
+
+  --color-tape: #ffd21e;
+  --color-tape-soft: #fff3bf;
+
+  --color-ok: #12733b;
+  --color-ok-soft: #dcf2e4;
+  --color-bad: #c22525;
+  --color-bad-soft: #fde5e3;
+
+  --color-lan: #07705f;
+  --color-lan-soft: #d8f0ea;
+  --color-wan: #5b3cc4;
+  --color-wan-soft: #e9e3fb;
+  --color-office: #1d5fd0;
+  --color-office-soft: #dfe9fc;
+  --color-guest: #a85200;
+  --color-guest-fill: #e8820c;
+  --color-guest-soft: #ffecd6;
+
+  /* Цвета WinBox 3 сняты с официального скриншота. */
+  --color-wb-face: #f0f0f0;
+  --color-wb-title: #4d4fcc;
+  --color-wb-title-off: #c0c0c0;
+  --color-wb-desk: #a0a0a0;
+  --color-wb-tab-off: #d8d8d8;
+  --color-wb-select: #99c4ec;
+  --font-wb: Tahoma, 'Segoe UI', Verdana, sans-serif;
+
+  --shadow-panel: 0 1px 2px rgb(23 35 43 / 0.08), 0 6px 18px -8px rgb(23 35 43 / 0.18);
+}
+
+@layer base {
+  html {
+    background: var(--color-ground);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    font-size: 16px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    margin: 0;
+    min-height: 100dvh;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+  button {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  ::selection {
+    background: var(--color-tape);
+    color: var(--color-ink);
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-ink);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--color-tape);
+  }
+}
