@@ -1,12 +1,13 @@
 import { findItem, moveBefore, removeItem, updateItem } from '@/core/router/edit'
 import { stateBefore } from '@/core/router/presets'
 import { runtimeOf } from '@/core/router/runtime'
-import type { CollectionKey, RosVersion } from '@/core/router/types'
+import type { CollectionKey, Item, RosVersion } from '@/core/router/types'
 import type { QuestId } from '@/shared/quests'
 import { useApp } from '@/store'
 import type { WbWindow } from '@/store/winbox'
+import { WINDOWS } from '../config/registry'
 import { dialogDef, findMenuItem, inVersion, questDef, visibleTabs, windowDef, wizardDef } from './lookup'
-import { questProgress } from './progress'
+import { questProgress, stepTitle } from './progress'
 import { parseTarget, type Target } from './targets'
 import type { ButtonRun, Ctx, ListDef, Outcome, Snapshot, WizardDef, WizardPage } from './types'
 
@@ -22,8 +23,8 @@ export function currentCtx(): Ctx {
 }
 
 export function currentSnapshot(): Snapshot {
-  const { windows, openMenu, openAddMenu, activeQuest } = app()
-  return { ...currentCtx(), windows, openMenu, openAddMenu, confirmed: new Set(activeQuest?.confirmed) }
+  const { windows, openMenu, openAddMenu, safeModeBackup, activeQuest } = app()
+  return { ...currentCtx(), windows, openMenu, openAddMenu, safeMode: safeModeBackup !== null, confirmed: new Set(activeQuest?.confirmed) }
 }
 
 // ---------- окна ----------
@@ -65,7 +66,7 @@ export function openWizard(wizardId: string) {
   putWindow({ key: `wizard:${wizardId}`, kind: 'wizard', defId: wizardId, tab: wizardPages(def, draft, ctx)[0]?.id ?? 'done', draft, touched: [] })
 }
 
-export function closeWindow(key: string) {
+function closeWindow(key: string) {
   app().setWindows((windows) => windows.filter((w) => w.key !== key))
   settleQuest()
 }
@@ -156,6 +157,21 @@ function refusal(list: ListDef, rowId: string, operation: 'remove' | 'disable'):
   return findItem(ctx.config, list.collection, rowId) ? null : `Couldn't ${operation} entry - can not change dynamic entry (6)`
 }
 
+/** Что нельзя удалить из списка (например, профиль, который занят), нельзя и кнопкой Remove в диалоге: запрет описан один раз, в списке. */
+function removalError(collection: CollectionKey, itemId: string): string | null {
+  const lists = WINDOWS.flatMap((def) => def.tabs.flatMap((tab) => (tab.list?.collection === collection ? [tab.list] : [])))
+  return lists.map((list) => refusal(list, itemId, 'remove')).find((error) => error !== null) ?? null
+}
+
+/**
+ * Галочка, крестик и комментарий меняют запись сразу, мимо черновика. Открытый диалог этой записи обязан о них узнать:
+ * часть диалогов пишет черновик целиком, и OK вернул бы старое.
+ */
+function patchItem(collection: CollectionKey, itemId: string, patch: Partial<Omit<Item, 'id'>>) {
+  app().changeConfig((config) => updateItem(config, collection, itemId, patch))
+  app().setWindows((windows) => windows.map((w) => (w.kind === 'dialog' && w.itemId === itemId ? { ...w, draft: { ...w.draft, ...patch } } : w)))
+}
+
 function clickList(t: Extract<Target, { type: 'list' }>) {
   const state = app()
   const key = `window:${t.windowId}`
@@ -184,6 +200,7 @@ function clickList(t: Extract<Target, { type: 'list' }>) {
   if (!list.collection || !selected) return
   if (t.id === 'comment') return openComment(list.collection, selected)
   const operation = t.id === 'remove' ? 'remove' : 'disable'
+  if (operation === 'disable' && list.alwaysOn) return
   const error = refusal(list, selected, operation)
   if (error) return state.setMessage({ kind: 'error', text: error })
   const { collection } = list
@@ -191,11 +208,11 @@ function clickList(t: Extract<Target, { type: 'list' }>) {
     state.changeConfig((config) => removeItem(config, collection, selected))
     patchWindow(key, { selected: null })
   } else {
-    state.changeConfig((config) => updateItem(config, collection, selected, { disabled: t.id === 'disable' }))
+    patchItem(collection, selected, { disabled: t.id === 'disable' })
   }
 }
 
-export function openComment(collection: CollectionKey, itemId: string) {
+function openComment(collection: CollectionKey, itemId: string) {
   const item = findItem(app().config, collection, itemId)
   if (item) app().setCommentFor({ collection, itemId, text: item.comment })
 }
@@ -203,7 +220,7 @@ export function openComment(collection: CollectionKey, itemId: string) {
 export function saveComment(text: string) {
   const state = app()
   const { commentFor } = state
-  if (commentFor) state.changeConfig((config) => updateItem(config, commentFor.collection, commentFor.itemId, { comment: text }))
+  if (commentFor) patchItem(commentFor.collection, commentFor.itemId, { comment: text })
   state.setCommentFor(null)
   settleQuest()
 }
@@ -259,7 +276,7 @@ function heldByQuest(host: 'dlg' | 'wiz', defId: string): boolean {
   const { step, finished } = questProgress(questDef(activeQuest.id, activeQuest.version), s)
   const target = typeof step.target === 'function' ? step.target(s) : step.target
   if (finished || !target.startsWith(`${host}:${defId}/field:`)) return false
-  setNudge(`Рано: сначала «${step.title}».`)
+  setNudge(`Рано: сначала «${stepTitle(step, s)}».`)
   return true
 }
 
@@ -298,20 +315,19 @@ function clickDialogButton(defId: string, id: string) {
     return custom.run.close || !fresh ? closeWindow(w.key) : patchWindow(w.key, { draft: fresh, touched: [] })
   }
   const { collection } = def
-  if (!collection) return
+  if (!collection || def.without?.(w.itemId, currentCtx()).some((name) => name === id)) return
   if (id === 'copy') return patchWindow(w.key, { itemId: null, touched: [] })
   if (id === 'disable') {
     const disabled = !w.draft.disabled
-    patchWindow(w.key, { draft: { ...w.draft, disabled } })
-    const { itemId } = w
-    if (itemId !== null) state.changeConfig((config) => updateItem(config, collection, itemId, { disabled }))
-    return
+    return w.itemId === null ? patchWindow(w.key, { draft: { ...w.draft, disabled } }) : patchItem(collection, w.itemId, { disabled })
   }
   if (w.itemId === null) return
   if (id === 'comment') return openComment(collection, w.itemId)
   if (id === 'remove') {
     const { itemId } = w
     if (!findItem(state.config, collection, itemId)) return state.setMessage({ kind: 'error', text: "Couldn't remove entry - can not change dynamic entry (6)" })
+    const error = removalError(collection, itemId)
+    if (error) return state.setMessage({ kind: 'error', text: error })
     state.changeConfig((config) => removeItem(config, collection, itemId))
     closeWindow(w.key)
   }
@@ -384,7 +400,7 @@ export function confirmStep(stepId: string) {
 }
 
 /** После каждого действия проверяем, не пройден ли квест. */
-export function settleQuest() {
+function settleQuest() {
   const { activeQuest, version, completeQuest } = app()
   if (!activeQuest || activeQuest.version !== version) return
   if (questProgress(questDef(activeQuest.id, activeQuest.version), currentSnapshot()).finished) completeQuest()

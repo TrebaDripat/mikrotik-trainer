@@ -1,8 +1,12 @@
 import type { RosVersion } from '@/core/router/types'
-import { choose, defineQuest, look, ok, open, some } from '../engine/steps'
-import type { Ctx, QuestDef } from '../engine/types'
+import { among, choose, create, defineQuest, look, ok, say } from '../engine/steps'
+import type { QuestDef } from '../engine/types'
+import { TURNED } from './shared'
 
-const isMasquerade = ({ config }: Ctx) => some(config.nat, (rule) => rule.chain === 'srcnat' && rule.action === 'masquerade' && rule.outIfaceId === 'ether1' && !rule.disabled)
+const rules = among('win:firewall/nat', ({ config }) => config.nat, (rule) => {
+  if (rule.not.length > 0) return TURNED
+  return rule.chain === 'srcnat' && rule.action === 'masquerade' && rule.outIfaceId === 'ether1' ? null : 'Правило есть, но в нём что-то не то. Открой его двойным щелчком и сверь Chain, Out. Interface и Action.'
+})
 
 export const natQuest = (version: RosVersion): QuestDef =>
   defineQuest({
@@ -14,13 +18,10 @@ export const natQuest = (version: RosVersion): QuestDef =>
         id: 'rule',
         title: 'Правило masquerade',
         why: 'Одно правило на весь дом: всё, что выходит через ether1-wan, уходит в интернет от имени роутера.',
-        goal: isMasquerade,
-        mistake: ({ config }) =>
-          some(config.nat, (rule) => rule.chain === 'srcnat' && !rule.disabled && (rule.action !== 'masquerade' || rule.outIfaceId !== 'ether1'))
-            ? 'Правило есть, но в нём что-то не то. Открой его двойным щелчком и сверь Out. Interface и Action или удали красным минусом и начни заново.'
-            : null,
+        goal: (ctx) => rules.good(ctx) !== undefined,
+        mistake: say(rules.trouble),
         steps: [
-          open('win:firewall/nat/btn:add', 'nat-rule', {
+          create('win:firewall/nat/btn:add', 'nat-rule', rules.trouble, {
             title: 'Создай правило NAT',
             text: 'Дорога такая: IP, потом Firewall, вкладка NAT и синий плюс. NAT — это отдел подмены адресов.',
             tip: 'Не перепутай вкладки: Filter Rules решает «пустить или нет», а NAT меняет адреса на пакете.',
@@ -33,7 +34,7 @@ export const natQuest = (version: RosVersion): QuestDef =>
           choose('nat-rule', 'outIfaceId', 'ether1', {
             title: 'Out. Interface: ether1-wan',
             text: 'Подменяем адрес только у пакетов, которые уходят к провайдеру. Out — значит «выходит через».',
-            tip: 'Если оставить поле пустым, роутер начнёт подменять адреса и внутри локальной сети. Работать будет, но в журналах все окажутся одним и тем же роутером.',
+            tip: 'Если оставить поле пустым, роутер подменит отправителя и у пакетов, которые идут внутрь сети. Работать будет, но камера увидит вместо всех посетителей один и тот же роутер.',
           }),
           choose('nat-rule', 'action', 'masquerade', {
             title: 'Action: masquerade',
@@ -48,7 +49,7 @@ export const natQuest = (version: RosVersion): QuestDef =>
         title: 'Проверка глазами',
         why: 'По одной строке списка видно, правильно ли собрано правило.',
         steps: [
-          look('see', 'win:firewall/nat/row:nat:1', {
+          look('see', (s) => `win:firewall/nat/row:${rules.good(s)?.id ?? ''}`, {
             title: 'Найди строку masquerade',
             text: 'В списке должна стоять строка: masquerade, srcnat, а в колонке Out. Interface — ether1-wan. Когда кто-нибудь пойдёт в интернет, счётчик Packets начнёт расти.',
           }),

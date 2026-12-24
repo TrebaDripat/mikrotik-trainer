@@ -1,5 +1,8 @@
 import type { QuestDef, QuestStage, QuestStep, Snapshot } from './types'
 
+/** Заголовок шага прямо сейчас. */
+export const stepTitle = (step: QuestStep, s: Snapshot): string => step.instead?.(s) ?? step.title
+
 export interface QuestProgress {
   /** Все этапы пройдены. */
   finished: boolean
