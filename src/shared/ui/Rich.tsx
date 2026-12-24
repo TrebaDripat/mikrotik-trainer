@@ -1,4 +1,5 @@
-import type { ReactNode } from 'react'
+import { createContext, use, type ReactNode } from 'react'
+import { cx } from '@/shared/cx'
 import { AddressChip } from './AddressChip'
 import { MenuPath } from './MenuPath'
 import { TermWord } from './TermWord'
@@ -9,15 +10,25 @@ import { TermWord } from './TermWord'
  */
 const TOKEN = /`([^`]+)`|\*\*([^*]+)\*\*|\[\[([^\]|]+)(?:\|([^\]]+))?\]\]([.,;:!?)»]*)|\b([\dA-F]{2}(?::[\dA-F]{2}){5})\b|\b(\d{1,3}(?:\.\d{1,3}){3})(?:\/(\d{1,2}))?(?::(\d{1,5}))?([.,;:)»]*)|\b[A-Za-z\d]+(?:-[A-Za-z\d]+)+/g
 
+/** Что значат обратные кавычки: words - слова из окон WinBox, code - команды и файлы. Задаёт оболочка по направлению. */
+export const RichMode = createContext<'words' | 'code'>('words')
+
+/** Команда, файл или ключ посреди фразы. Короткое не рвётся, длинное переносится. */
+export const Code = ({ children, className }: { children: string; className?: string }) => (
+  <code className={cx('rounded bg-ink/8 px-1.5 py-0.5 font-mono text-[0.88em] text-ink [overflow-wrap:anywhere]', children.length <= 28 && 'whitespace-nowrap', className)}>{children}</code>
+)
+
 /** Текст с разметкой: слова из WinBox выделены, `Bridge > Ports` рисуется дорогой, IP-адреса - плашками, слова словаря открываются. */
 export function Rich({ text }: { text: string }) {
+  const mode = use(RichMode)
   const parts: ReactNode[] = []
   let at = 0
   for (const match of text.matchAll(TOKEN)) {
     const [whole, word, strong, term, termText, termTail, mac, ip, mask, port, tail] = match
     parts.push(text.slice(at, match.index))
     at = match.index + whole.length
-    if (word?.includes(' > ')) parts.push(<MenuPath key={at} path={word.split(' > ')} className="whitespace-nowrap" />)
+    if (word && mode === 'code') parts.push(<Code key={at}>{word}</Code>)
+    else if (word?.includes(' > ')) parts.push(<MenuPath key={at} path={word.split(' > ')} className="whitespace-nowrap" />)
     else if (word) parts.push(<b key={at} className={word.includes(' ') ? 'font-semibold text-ink' : 'font-semibold whitespace-nowrap text-ink'}>{word}</b>)
     else if (strong) parts.push(<strong key={at} className="font-semibold text-ink">{strong}</strong>)
     else if (mac) parts.push(<span key={at} className="font-mono text-[0.92em] whitespace-nowrap">{mac}</span>)

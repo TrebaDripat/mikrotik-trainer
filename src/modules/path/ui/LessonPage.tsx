@@ -1,14 +1,16 @@
 import { use, useLayoutEffect, type ReactNode } from 'react'
 import { AppWindow, ArrowLeft, ArrowRight, Check, CircleCheck, MessageSquareQuote, OctagonAlert, Pin } from 'lucide-react'
 import { cx } from '@/shared/cx'
-import { LESSONS, lessonHref, lessonInfo, type LessonId } from '@/shared/lessons'
+import { COURSES, lessonHref, lessonInfo, type LessonId } from '@/shared/lessons'
 import { readSession, writeSession } from '@/shared/session'
+import { trackInfo } from '@/shared/tracks'
 import { Button, MenuPath, Rich } from '@/shared/ui'
 import { useApp } from '@/store'
 import { loadLesson } from '../lessons'
-import { isPracticeDone, openPlace, openPractice, PRACTICE_BUTTON, practiceTitle } from '../practice'
+import { isPracticeDone, openPlace, openPractice, practiceButton, practiceTitle } from '../practice'
 import type { Lesson, Mistake, Practice, WinboxPlace } from '../types'
 import { Blocks, MEASURE } from './Blocks'
+import { Commands } from './Commands'
 import { LevelRail } from './LevelRail'
 import { Quiz } from './Quiz'
 
@@ -99,7 +101,7 @@ function PracticeList({ items, from }: { items: Practice[]; from: LessonId }) {
               </p>
             </div>
             <Button onClick={() => openPractice(item, from)}>
-              {done && item.to === 'quest' ? 'Пройти ещё раз' : PRACTICE_BUTTON[item.to]}
+              {practiceButton(item, done)}
               <ArrowRight aria-hidden className="size-4" />
             </Button>
           </li>
@@ -113,9 +115,10 @@ function PracticeList({ items, from }: { items: Practice[]; from: LessonId }) {
 function Finish({ id }: { id: LessonId }) {
   const done = useApp((state) => state.lessonsDone[id] ?? false)
   const passLesson = useApp((state) => state.passLesson)
-  const at = LESSONS.findIndex((lesson) => lesson.id === id)
-  const before = LESSONS[at - 1]
-  const next = LESSONS[at + 1]
+  const { lessons } = COURSES[lessonInfo(id).track]
+  const at = lessons.findIndex((lesson) => lesson.id === id)
+  const before = lessons[at - 1]
+  const next = lessons[at + 1]
   return (
     <footer className="space-y-4 border-t border-line pt-6">
       <div aria-live="polite">
@@ -194,6 +197,11 @@ function Content({ lesson }: { lesson: Lesson }) {
           <Places places={lesson.winbox} from={lesson.id} />
         </Section>
       )}
+      {lesson.commands && (
+        <Section title="Команды и файлы">
+          <Commands places={lesson.commands} from={lesson.id} />
+        </Section>
+      )}
       <Section title="На чём спотыкаются">
         <Mistakes mistakes={lesson.mistakes} />
       </Section>
@@ -235,6 +243,7 @@ function useReadingPlace(id: LessonId) {
 
 export function LessonPage({ id }: { id: LessonId }) {
   const place = lessonInfo(id)
+  const track = trackInfo(place.track)
   const lesson = use(loadLesson(id))
   useReadingPlace(id)
   return (
@@ -242,8 +251,8 @@ export function LessonPage({ id }: { id: LessonId }) {
       <article className="min-w-0 space-y-8">
         <header>
           <nav aria-label="Где мы" className="flex flex-wrap items-center gap-x-2 text-[15px] text-ink-2">
-            <a href="#/path" className="rounded-sm underline underline-offset-4 hover:text-ink">
-              Путь админа
+            <a href={`#/${track.home}`} className="rounded-sm underline underline-offset-4 hover:text-ink">
+              {track.path}
             </a>
             <span aria-hidden>/</span>
             <span>

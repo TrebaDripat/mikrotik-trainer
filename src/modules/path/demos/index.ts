@@ -1,4 +1,5 @@
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react'
+import { DEV_DEMO_IDS, type DevDemoId } from '@/modules/devops/demos/ids'
 
 /** Живые картинки уроков. Каждая лежит в своей папке demos/<id>/index.tsx и открывается отдельным куском. */
 export const DEMO_IDS = [
@@ -20,12 +21,12 @@ export const DEMO_IDS = [
 
 export type DemoId = (typeof DEMO_IDS)[number]
 
-const FILES = import.meta.glob<{ default: ComponentType }>('./*/index.tsx')
+const FILES = import.meta.glob<{ default: ComponentType }>(['./*/index.tsx', '../../devops/demos/*/index.tsx'])
 
-/** null - картинку ещё не нарисовали. */
+/** Картинки обоих направлений. null - картинку ещё не нарисовали. */
 export const DEMOS = Object.fromEntries(
-  DEMO_IDS.map((id) => {
-    const load = FILES[`./${id}/index.tsx`]
+  [...DEMO_IDS, ...DEV_DEMO_IDS].map((id) => {
+    const load = FILES[`./${id}/index.tsx`] ?? FILES[`../../devops/demos/${id}/index.tsx`]
     return [id, load ? lazy(load) : null]
   }),
-) as Record<DemoId, LazyExoticComponent<ComponentType> | null>
+) as Record<DemoId | DevDemoId, LazyExoticComponent<ComponentType> | null>

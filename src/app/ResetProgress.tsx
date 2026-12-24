@@ -1,18 +1,43 @@
 import { useId, useRef } from 'react'
 import { RotateCcw } from 'lucide-react'
+import { resetBenches } from '@/shared/bench/registry'
+import { lessonInfo, type LessonId } from '@/shared/lessons'
+import { trackInfo, type TrackId } from '@/shared/tracks'
 import { Button } from '@/shared/ui'
-import { useApp } from '@/store'
+import { useApp, type AppState } from '@/store'
 
-/** Чистый лист: уроки, квесты, заявки, роутер и окна WinBox. Выбранная версия и место в учебных разделах - не прогресс, они остаются. */
-export function resetProgress() {
-  const { version, packets, subnets } = useApp.getState()
-  useApp.setState({ ...useApp.getInitialState(), version, packets, subnets }, true)
+/**
+ * Чистый лист в одном направлении, второе остаётся как было. Выбранная версия RouterOS и место
+ * в учебных разделах - не прогресс, они тоже остаются.
+ */
+export function resetProgress(track: TrackId) {
+  const now = useApp.getState()
+  const without = <T,>(record: Partial<Record<TrackId, T>>) => ({ ...record, [track]: undefined })
+  const course: Partial<AppState> = {
+    lessonsDone: Object.fromEntries(Object.entries(now.lessonsDone).filter(([id]) => lessonInfo(id as LessonId)?.track !== track)),
+    lastLesson: without(now.lastLesson),
+    examBest: without(now.examBest),
+    returnTo: null,
+  }
+  if (track === 'devops') {
+    resetBenches()
+    useApp.setState({ ...course, worksDone: {}, pendingDevWork: null, pendingCommand: null })
+    return
+  }
+  const { version, packets, subnets, places, worksDone, pendingDevWork, pendingCommand, line, notes } = now
+  useApp.setState({ ...useApp.getInitialState(), version, packets, subnets, track, places, worksDone, pendingDevWork, pendingCommand, line, notes, ...course }, true)
 }
 
-export function ResetProgress() {
+const GONE: Record<TrackId, string> = {
+  net: 'Отметки об уроках, квестах и заявках исчезнут, а роутер в тренажёре снова станет пустым.',
+  devops: 'Отметки об уроках и заданиях DevOps исчезнут, а учебные сервер, хранилище Git и кластер станут как новые.',
+}
+
+export function ResetProgress({ track }: { track: TrackId }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const title = useId()
   const close = () => dialog.current?.close()
+  const { name } = trackInfo(track)
   return (
     <>
       <button
@@ -28,13 +53,15 @@ export function ResetProgress() {
         <h2 id={title} className="text-xl font-semibold">
           Сбросить прогресс?
         </h2>
-        <p className="mt-2 text-[17px] leading-relaxed">Отметки об уроках, квестах и заявках исчезнут, а роутер в тренажёре снова станет пустым. Вернуть это нельзя.</p>
+        <p className="mt-2 text-[17px] leading-relaxed">
+          Направление «{name}». {GONE[track]} Вернуть это нельзя. Второе направление останется как есть.
+        </p>
         <div className="mt-5 flex flex-wrap justify-end gap-2">
           <Button onClick={close}>Оставить как есть</Button>
           <Button
             look="primary"
             onClick={() => {
-              resetProgress()
+              resetProgress(track)
               close()
             }}
           >

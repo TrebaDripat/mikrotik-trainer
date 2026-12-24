@@ -1,7 +1,9 @@
 import type { RosVersion } from '@/core/router/types'
 import type { Section as CheatsheetSection } from '@/modules/cheatsheet/store'
+import type { DevDemoId } from '@/modules/devops/demos/ids'
 import type { ScenarioId } from '@/modules/packets/scenarios/types'
 import type { StandSection } from '@/modules/subnets/slice'
+import type { LineId, NotesSection, WorkId } from '@/shared/devops/works'
 import type { LessonId } from '@/shared/lessons'
 import type { QuestId } from '@/shared/quests'
 import type { TicketId } from '@/shared/tickets'
@@ -12,6 +14,7 @@ import type { DemoId } from './demos'
  *
  * Разметка в любой строке:
  *   `Bridge > Ports`      слова из WinBox: выделены, « > » рисуется дорогой по меню
+ *   `df -h`               в направлении DevOps обратные кавычки - команда, файл, ключ: моноширинная плашка
  *   **важно**             смысловое ударение, не чаще одного на абзац
  *   [[vlan]]              слово из словаря: по щелчку короткое объяснение
  *   [[vlan|виртуальные провода]]   то же, но своим текстом
@@ -31,6 +34,8 @@ export interface Lesson {
   how: Block[]
   /** «Где это в WinBox». Урок не про роутер - поля нет. */
   winbox?: WinboxPlace[]
+  /** «Команды и файлы»: чем это делают на настоящем сервере. Только в направлении DevOps. */
+  commands?: CommandPlace[]
   /** «На чём спотыкаются»: что видно, отчего это и что делать. */
   mistakes: Mistake[]
   /** «Запомни»: две-четыре фразы, которые стоит унести с собой. */
@@ -54,8 +59,10 @@ export type Block =
   | { kind: 'note'; text: string }
   /** Что видно на экране: ответ ping, строки журнала, окно Windows. Текст моноширинный, как есть. */
   | { kind: 'screen'; title: string; lines: string[] }
-  /** Живая картинка из папки demos. */
-  | { kind: 'demo'; id: DemoId; caption: string }
+  /** Живая картинка из папки demos своего направления. */
+  | { kind: 'demo'; id: DemoId | DevDemoId; caption: string }
+  /** Файл целиком или его кусок: Dockerfile, YAML, скрипт. Пояснения стоят у строк: номер строки с единицы. */
+  | { kind: 'code'; title: string; lines: string[]; notes?: { line: number; text: string }[] }
   /** Сценарий из «Теории пакетов» прямо в уроке: посылки летят по шагам. */
   | { kind: 'scenario'; id: ScenarioId; caption: string }
   /** Расставить по порядку. items записаны сразу в верном порядке, перемешает их сама страница. */
@@ -83,6 +90,21 @@ export interface WinboxPlace {
   open?: { windowId: string; tabId?: string; version?: RosVersion }
 }
 
+export interface CommandPlace {
+  /** Что этим узнают или делают: «Посмотреть, кто занял диск». */
+  task: string
+  /** Где набирают. file - это не команда, а строки файла, его имя в title. */
+  where: 'server' | 'laptop' | 'cluster' | 'file'
+  /** Имя файла для where: 'file'. */
+  title?: string
+  /** Строки как есть, без разметки. */
+  run: string[]
+  /** На что смотреть в ответе. */
+  note?: string
+  /** Учебный терминал умеет эту команду: рядом появится кнопка «В терминал». */
+  open?: true
+}
+
 export interface Mistake {
   /** Что видит человек или админ. */
   see: string
@@ -98,6 +120,12 @@ export type Practice = { text: string } & (
   | { to: 'quest'; id: QuestId }
   | { to: 'ticket'; id: TicketId }
   | { to: 'cheatsheet'; id: CheatsheetSection }
+  /** Задание или поломка направления DevOps: терминал, Git, конвейер, кластер, дежурство. */
+  | { to: 'work'; id: WorkId }
+  /** Стенд раздела «Конвейер» без задания. */
+  | { to: 'line'; id: LineId }
+  /** Раздел шпаргалки DevOps. */
+  | { to: 'notes'; id: NotesSection }
 )
 
 export interface Question {

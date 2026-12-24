@@ -2,7 +2,7 @@ import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { Suspense } from 'react'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { LESSONS, LEVELS } from '@/shared/lessons'
+import { COURSES, LEVELS } from '@/shared/lessons'
 import { useApp } from '@/store'
 import PathModule from '.'
 import { EXAM_LENGTH, pickExam } from './exam'
@@ -33,13 +33,13 @@ beforeEach(() => {
 describe('шкаф со ступенями', () => {
   it('новичку предлагает первый урок и открывает первую ступень', async () => {
     await open('#/path')
-    expect(screen.getByRole('link', { name: /Начать с первого урока/ })).toHaveAttribute('href', `#/path/${LESSONS[0]!.id}`)
+    expect(screen.getByRole('link', { name: /Начать с первого урока/ })).toHaveAttribute('href', `#/path/${COURSES.net.lessons[0]!.id}`)
     expect(screen.getAllByRole('button', { expanded: true })).toHaveLength(1)
     expect(screen.getAllByRole('button', { name: /^Ступень/ })).toHaveLength(LEVELS.length)
   })
 
   it('дальше ведёт по порядку, а урок, куда только заглянули, даёт отдельной ссылкой', async () => {
-    useApp.setState({ lastLesson: 'mask', lessonsDone: { network: true } })
+    useApp.setState({ lastLesson: { net: 'mask' }, lessonsDone: { network: true } })
     await open('#/path')
     expect(screen.getByRole('link', { name: /Продолжить/ })).toHaveAttribute('href', '#/path/devices')
     expect(screen.getByRole('link', { name: '«Маска подсети»' })).toHaveAttribute('href', '#/path/mask')
@@ -53,7 +53,7 @@ describe('урок', () => {
     const user = userEvent.setup()
     await open('#/path/mac-switch')
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('MAC-адрес и память свитча')
-    expect(app().lastLesson).toBe('mac-switch')
+    expect(app().lastLesson.net).toBe('mac-switch')
     const [first] = sample.quiz
     const wrong = first!.options.findIndex((_, index) => index !== first!.right)
     const button = (text: string) => screen.getByRole('button', { name: new RegExp(`^${text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) })

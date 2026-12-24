@@ -1,7 +1,8 @@
+import { DEV_TERMS } from './devops/glossary'
 import type { LessonId } from './lessons'
 
 /**
- * Словарь. Одно слово - одно-два предложения: что это и где с ним встретишься.
+ * Словарь сетей; словарь DevOps лежит в devops/glossary.ts. Одно слово - одно-два предложения: что это и где с ним встретишься.
  * В любом тексте урока [[id]] превращается в слово, по которому открывается это объяснение.
  */
 export interface Term {
@@ -202,6 +203,7 @@ export type TermId = (typeof TERMS_LIST)[number]['id']
 
 export const TERMS: readonly Term[] = TERMS_LIST
 
-const BY_ID = new Map<string, Term>(TERMS.map((term) => [term.id, term]))
+/** Слова обоих направлений: в уроке DevOps можно открыть слово из сетей и наоборот. */
+const BY_ID = new Map<string, Term>([...TERMS, ...DEV_TERMS].map((term) => [term.id, term]))
 
 export const termById = (id: string): Term | undefined => BY_ID.get(id)
