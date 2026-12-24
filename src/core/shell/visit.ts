@@ -1,4 +1,4 @@
-import { allowed, find, freeSpace, isError, readFile } from './fs'
+import { allowed, find, freeSpace, isError } from './fs'
 import { sitesOf, type Site } from './programs/nginx'
 import { versionIn } from './programs/shop'
 import { answerApi, SHOP } from './shop'
@@ -43,13 +43,6 @@ export interface Ask {
 const NGINX = 'nginx/1.24.0 (Ubuntu)'
 export const errorPage = (status: number, title: string) => `<html>\r\n<head><title>${status} ${title}</title></head>\r\n<body>\r\n<center><h1>${status} ${title}</h1></center>\r\n<hr><center>${NGINX}</center>\r\n</body>\r\n</html>\r\n`
 const TITLES: Record<number, string> = { 301: 'Moved Permanently', 403: 'Forbidden', 404: 'Not Found', 500: 'Internal Server Error', 502: 'Bad Gateway', 504: 'Gateway Time-out' }
-
-/** Сертификат на учебном сервере - текст со строкой notAfter. */
-export function certUntil(m: Machine, path: string): number | null {
-  const file = readFile(m, path, 'root')
-  const match = isError(file) ? null : /notAfter=(.+)/.exec(file.text)
-  return match ? Date.parse(match[1]!) : null
-}
 
 /** Последняя строка ошибки, которую api пишет, когда не достучался до базы. null - база отвечает. */
 export function dbTrouble(m: Machine, url: string): string | null {
@@ -115,10 +108,7 @@ export function visit(m: Machine, ask: Ask = {}): Visit {
   }
   const site = pickSite(sitesOf(m.units['nginx.service']?.running), port, host)
   const secure = site?.listen.find((item) => item.port === port)?.ssl ?? false
-  if (secure && site?.cert) {
-    const until = certUntil(m, site.cert)
-    if (until !== null && until < m.now && !insecure) return lost('expired', { node: 'nginx', ok: false, note: 'сертификат просрочен' })
-  }
+  if (secure && site?.until !== undefined && site.until < m.now && !insecure) return lost('expired', { node: 'nginx', ok: false, note: 'сертификат просрочен' })
 
   const finish = (status: number, body: string, type: string, extra: Hop[], next = m, location?: string): Visit => {
     const size = new TextEncoder().encode(body).length

@@ -13,6 +13,8 @@ export interface Site {
   root?: string
   cert?: string
   key?: string
+  /** До какого времени годен сертификат. Читается при запуске и reload: новый файл на диске nginx сам не заметит. */
+  until?: number
   /** return 301 https://… */
   redirect?: string
   locations: Location[]
@@ -87,6 +89,12 @@ function parse(text: string, file: string): Directive[] {
   return block(false)
 }
 
+/** Сертификат на учебном сервере - текст со строкой notAfter. null - файла нет или это не сертификат. */
+export function certUntil(m: Machine, path: string): number | null {
+  const match = /notAfter=(.+)/.exec(textOf(m, path))
+  return match ? Date.parse(match[1]!) : null
+}
+
 /** Прочитать настройки с диска. Строка - ошибка теми же словами, что у nginx -t. */
 export function readSites(m: Machine): Site[] | string {
   try {
@@ -113,6 +121,8 @@ export function readSites(m: Machine): Site[] | string {
         }
         if (site.listen.length === 0) site.listen.push({ port: 80, ssl: false })
         for (const file of [site.cert, site.key]) if (file && !exists(m, file)) return `cannot load certificate "${file}": BIO_new_file() failed (SSL: error:80000002:system library::No such file or directory:calling fopen(${file}, r) error:10000080:BIO routines::no such file)`
+        const until = site.cert && certUntil(m, site.cert)
+        if (until) site.until = until
         sites.push(site)
       }
     }

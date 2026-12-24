@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { plain } from '@/shared/bench/ansi'
-import { catalogOpens, orderSaves, pageOpens, patchFile, reboot, runLine, saveText, shopServer, startUnit, stopUnit, textOf, visit, type Machine } from '.'
+import { catalogOpens, certText, orderSaves, pageOpens, patchFile, reboot, reloadUnit, runLine, saveText, shopServer, startUnit, stopUnit, textOf, visit, type Machine } from '.'
 
 /** Набрать строки подряд, вернуть сервер и последний ответ. */
 function type(m: Machine, ...lines: string[]) {
@@ -111,4 +111,14 @@ describe('магазин на сервере', () => {
     const full = { ...server, diskBase: server.diskSize }
     expect([catalogOpens(full), orderSaves(full)]).toEqual([true, false])
   })
+})
+
+it('новый сертификат на диске nginx замечает только после reload', () => {
+  const day = 86_400_000
+  const old = patchFile(server, '/etc/letsencrypt/live/shop.example/fullchain.pem', () => certText(server.now - 91 * day, server.now - day))
+  const { m: expired } = startUnit(stopUnit(old, 'nginx').m, 'nginx')
+  expect(visit(expired).failure).toBe('expired')
+  const renewed = patchFile(expired, '/etc/letsencrypt/live/shop.example/fullchain.pem', () => certText(server.now, server.now + 90 * day))
+  expect(visit(renewed).failure).toBe('expired')
+  expect(pageOpens(reloadUnit(renewed, 'nginx').m)).toBe(true)
 })
