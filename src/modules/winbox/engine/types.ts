@@ -341,4 +341,6 @@ export interface QuestDef {
   stages: QuestStage[]
   /** Что получилось и что запомнить. */
   outro: string[]
+  /** Таблица «где это в v6 и где в v7», показывается после квеста. */
+  compare?: { task: string; v6: string; v7: string }[]
 }
