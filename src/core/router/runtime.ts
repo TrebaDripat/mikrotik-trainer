@@ -175,7 +175,8 @@ function accessPoints(config: RouterConfig, version: RosVersion): AccessPoint[] 
     } else {
       const wifi = effectiveWifi(config, iface)
       if (wifi.mode !== 'ap' || wifi.ssid === '') continue
-      const open = !wifi.security || wifi.security.authTypes.length === 0
+      // Пароль без отмеченных типов - это не открытая сеть: точка сама включает WPA2 PSK.
+      const open = !wifi.security || (wifi.security.authTypes.length === 0 && wifi.security.passphrase === '')
       points.push({ ifaceId: iface.id, virtual: iface.masterId !== null, tag: wifi.datapath?.vlanId ?? null, open })
     }
   }

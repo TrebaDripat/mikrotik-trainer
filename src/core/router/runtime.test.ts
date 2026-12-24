@@ -80,6 +80,13 @@ describe('типовые ошибки с VLAN', () => {
     expect(buildRuntime(config, 'v6').hosts.laptop.problem).toBe('frames-rejected')
   })
 
+  it('v7: пароль без отмеченных типов шифрования закрывает сеть, без пароля она открыта', () => {
+    const config = stateAfter('wifi', 'v7')
+    const security = (patch: { authTypes: []; passphrase: string }) => buildRuntime(updateItem(config, 'wifiSecurities', 'wifi-sec:1', patch), 'v7').hosts.phone.openWifi
+    expect(security({ authTypes: [], passphrase: PLAN.wifiPassword })).toBe(false)
+    expect(security({ authTypes: [], passphrase: '' })).toBe(true)
+  })
+
   it('чужой PVID уводит ноутбук в гостевую сеть', () => {
     const config = updateItem(stateAfter('vlan', 'v6'), 'bridgePorts', 'port:1', { pvid: 20 })
     expect(buildRuntime(config, 'v6').hosts.laptop).toMatchObject({ vlan: 20, gateway: PLAN.guestGateway })
