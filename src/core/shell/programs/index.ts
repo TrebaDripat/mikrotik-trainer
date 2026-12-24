@@ -1,5 +1,6 @@
 import type { Program, Started } from '../types'
 import { nginx } from './nginx'
+import { httpServer } from './python'
 import { api, postgres, worker } from './shop'
 
 /** Простые службы, которым для запуска ничего не нужно. */
@@ -15,7 +16,7 @@ export const PROGRAMS: Program[] = [
   quiet(/\bcron\b/, { log: ['(CRON) INFO (Running @reboot jobs)'], mem: 3 }),
   quiet(/\bredis-server\b/, { ports: [{ proto: 'tcp', ip: '127.0.0.1', port: 6379 }], mem: 14 }),
   quiet(/\bdockerd\b/, { mem: 92, cpu: 0.4 }),
-  quiet(/\bpython3 -m http\.server\b/, { mem: 19 }),
+  httpServer,
 ]
 
 export const programFor = (command: string) => PROGRAMS.find((program) => program.match(command))

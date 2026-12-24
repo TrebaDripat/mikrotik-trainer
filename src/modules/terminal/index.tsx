@@ -17,7 +17,8 @@ export default function TerminalModule() {
   return (
     <>
       <h1 className="sr-only">Сервер и терминал</h1>
-      <BenchLayout panel={<WorkPanel useBench={useTerminal} />} picture={<ServerPicture />} terminal={<TerminalView useBench={useTerminal} title="deploy@shop-1, вход по SSH" />} />
+      {/* relative держит внутри терминала скрытую подпись строки ввода: без него длинный ответ растягивает страницу вниз. */}
+      <BenchLayout panel={<WorkPanel useBench={useTerminal} />} picture={<ServerPicture />} terminal={<TerminalView useBench={useTerminal} title="deploy@shop-1, вход по SSH" className="relative" />} />
     </>
   )
 }

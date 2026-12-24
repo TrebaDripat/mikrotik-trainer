@@ -130,20 +130,22 @@ function spot(m: Machine, path: string, user: string): string | FsError {
   return join(dir.path, nameOf(full))
 }
 
-export function writeFile(m: Machine, path: string, text: string, user: string, append = false): Machine | FsError {
+/** size - настоящий размер, если text показывает только часть. */
+export function writeFile(m: Machine, path: string, text: string, user: string, append = false, size?: number): Machine | FsError {
   const found = find(m, path, user)
   if (!isError(found)) {
     const { node } = found
     if (node.kind !== 'file') return 'EISDIR'
     if (!allowed(m, user, node, 'w')) return 'EACCES'
-    const next: FileNode = append ? { ...node, text: node.text + text, size: node.size === undefined ? undefined : node.size + bytes(text), mtime: m.now } : { ...node, text, size: undefined, mtime: m.now }
+    const sized = size !== undefined || (append && node.size !== undefined)
+    const next: FileNode = { ...node, text: append ? node.text + text : text, size: sized ? (append ? sizeOf(node) : 0) + (size ?? bytes(text)) : undefined, mtime: m.now }
     if (blocksOf(next) - blocksOf(node) > freeSpace(m)) return 'ENOSPC'
     return put(m, found.path, next)
   }
   if (found !== 'ENOENT') return found
   const target = spot(m, path, user)
   if (isError(target)) return target
-  const node: FileNode = { kind: 'file', text, mode: 0o644, owner: user, group: groupOf(m, user), mtime: m.now }
+  const node: FileNode = { kind: 'file', text, mode: 0o644, owner: user, group: groupOf(m, user), mtime: m.now, ...(size !== undefined && { size }) }
   if (blocksOf(node) > freeSpace(m)) return 'ENOSPC'
   return touchDir(put(m, target, node), parentOf(target))
 }

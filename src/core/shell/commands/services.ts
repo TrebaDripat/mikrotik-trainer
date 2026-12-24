@@ -1,34 +1,16 @@
 import { green, red, yellow } from '@/shared/bench/ansi'
 import type { Manual } from '@/shared/bench/types'
 import { isResult, notHere, parseArgs } from '../args'
-import { clock, isoDay, parts, stamp } from '../format'
+import { ago, clock, isoDay, parts, stamp } from '../format'
 import { textOf } from '../fs'
 import { NGINX_CONF, readSites } from '../programs/nginx'
 import { daemonReload, descriptionOf, enableUnit, isStale, reboot, reloadUnit, restartUnit, startUnit, stopUnit, unitName, unitOf, unitPath, type Outcome } from '../systemd'
+import { isOneshot, runOneshot, timersText, triggerLines } from '../timers'
 import type { Command, JournalLine, Machine, Result, Unit } from '../types'
 
 export const topic = 'Службы и журналы'
 
 const DENIED = (verb: string, name: string) => `Failed to ${verb} ${unitName(name)}: Interactive authentication required.\nSee system logs and 'systemctl status ${unitName(name)}' for details.\n`
-
-const some = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
-
-/** Давность словами systemd: 2min 5s ago, 3h 12min ago, 1 month 11 days ago. */
-export function ago(ms: number): string {
-  const s = Math.max(0, Math.floor(ms / 1000))
-  const [minute, hour, day, week, month] = [60, 3600, 86_400, 604_800, 2_629_800]
-  const text =
-    s >= month ? `${some(Math.floor(s / month), 'month')} ${some(Math.floor((s % month) / day), 'day')}`
-    : s >= week ? `${some(Math.floor(s / week), 'week')} ${some(Math.floor((s % week) / day), 'day')}`
-    : s >= 2 * day ? some(Math.floor(s / day), 'day')
-    : s >= 25 * hour ? `1 day ${Math.floor((s - day) / hour)}h`
-    : s >= 6 * hour ? `${Math.floor(s / hour)}h`
-    : s >= hour ? `${Math.floor(s / hour)}h ${Math.floor((s % hour) / minute)}min`
-    : s >= 5 * minute ? `${Math.floor(s / minute)}min`
-    : s >= minute ? `${Math.floor(s / minute)}min ${s % minute}s`
-    : `${s}s`
-  return `${text} ago`
-}
 
 const since = (m: Machine, at: number) => `since ${parts(at).weekday} ${isoDay(at)} ${clock(at)} UTC; ${ago(m.now - at)}`
 export const journalText = (m: Machine, line: JournalLine) => `${stamp(line.at)} ${m.host} ${line.who}: ${line.text}`
@@ -46,6 +28,7 @@ function status(m: Machine, unit: Unit, tty: boolean): string {
     `     Loaded: loaded (${unitPath(m, unit.name)}; ${unit.enabled ? 'enabled' : 'disabled'}; preset: enabled)`,
     `     Active: ${paint(`${WORDS[unit.active]} (${unit.sub})`)}${reason}${unit.active === 'inactive' && unit.since <= m.boot ? '' : ` ${since(m, unit.since)}`}`,
   ]
+  if (unit.name.endsWith('.timer')) lines.push(...triggerLines(m, unit))
   if (unit.status) lines.push(`    Process: ${m.nextPid - 1} ExecStart=${/ExecStart=(.*)/.exec(unit.loaded)?.[1] ?? ''} (code=exited, status=${unit.status})`, `   Main PID: ${m.nextPid - 1} (code=exited, status=${unit.status})`, '        CPU: 102ms')
   if (proc) {
     lines.push(`   Main PID: ${proc.pid} (${proc.command.split(/[\s]/)[0]!.split('/').at(-1)})`, '      Tasks: 1 (limit: 4573)', `     Memory: ${proc.mem.toFixed(1)}M (peak: ${(proc.mem * 1.1).toFixed(1)}M)`, '        CPU: 1.204s', `     CGroup: /system.slice/${unit.name}`, `             └─${proc.pid} ${proc.command}`)
@@ -59,7 +42,7 @@ function status(m: Machine, unit: Unit, tty: boolean): string {
 const UNIT_ARG = ['какую службу']
 const systemctlManual: Manual = {
   about: 'управляет службами: программами, которые работают сами',
-  flags: { '--now': 'и сразу запустить или остановить', '--no-pager': 'вывести всё сразу', '--failed': 'только сломанные', '--type': 'какого вида', '--state': 'в каком состоянии', '-n': 'сколько строк журнала показать' },
+  flags: { '--now': 'и сразу запустить или остановить', '--no-pager': 'вывести всё сразу', '--failed': 'только сломанные', '--type': 'какого вида', '--state': 'в каком состоянии', '-n': 'сколько строк журнала показать', '--all': 'вместе с выключенными' },
   takes: ['-n'],
   sub: {
     status: { about: 'жива ли служба и что писала последним', args: UNIT_ARG },
@@ -73,21 +56,28 @@ const systemctlManual: Manual = {
     'is-active': { about: 'одно слово: работает ли', args: UNIT_ARG },
     'is-enabled': { about: 'одно слово: включён ли автозапуск', args: UNIT_ARG },
     'list-units': { about: 'какие службы есть' },
+    'list-timers': { about: 'что запускается по расписанию: когда сработает и когда срабатывало' },
     cat: { about: 'показать файл службы', args: UNIT_ARG },
     reboot: { about: 'перезагрузить сервер' },
   },
 }
 
+/** Служба-разовик не остаётся работать: сделала дело и закончилась. */
+const once = (usual: typeof startUnit) => (m: Machine, name: string) => {
+  const unit = unitOf(m, name)
+  return unit && isOneshot(unit) ? runOneshot(m, name) : usual(m, name)
+}
+
 const CHANGES: Record<string, (m: Machine, name: string) => Outcome> = {
-  start: startUnit,
+  start: once(startUnit),
   stop: stopUnit,
-  restart: restartUnit,
+  restart: once(restartUnit),
   reload: reloadUnit,
   enable: (m, name) => enableUnit(m, name, true),
   disable: (m, name) => enableUnit(m, name, false),
 }
 
-const unitNames = (m: Machine) => [...new Set([...Object.keys(m.units), ...Object.keys(m.disk).filter((path) => /^\/(etc|usr\/lib)\/systemd\/system\/[^/]+\.service$/.test(path)).map((path) => path.split('/').at(-1)!)])]
+const unitNames = (m: Machine) => [...new Set([...Object.keys(m.units), ...Object.keys(m.disk).filter((path) => /^\/(etc|usr\/lib)\/systemd\/system\/[^/]+\.(service|timer)$/.test(path)).map((path) => path.split('/').at(-1)!)])]
 
 const systemctl: Command = {
   manual: systemctlManual,
@@ -107,6 +97,7 @@ const systemctl: Command = {
       const width = Math.max(...units.map((unit) => unit.name.length))
       return { out: `  ${'UNIT'.padEnd(width)} LOAD   ACTIVE   SUB     DESCRIPTION\n${units.map((unit) => `${unit.active === 'failed' ? '●' : ' '} ${unit.name.padEnd(width)} loaded ${unit.active.padEnd(8)} ${unit.sub.padEnd(7)} ${descriptionOf(unit)}\n`).join('')}\n${units.length} loaded units listed.\n` }
     }
+    if (verb === 'list-timers') return { out: timersText(m, opts.has('--all')) }
     if (verb === 'daemon-reload') return user === 'root' ? { m: daemonReload(m) } : { err: 'Failed to reload daemon: Interactive authentication required.\n', code: 1 }
     if (verb === 'reboot') return user === 'root' ? rebooted(m) : { err: "Call to Reboot failed: Interactive authentication required.\n", code: 1 }
     if (!(verb in (systemctlManual.sub ?? {}))) return { err: `Unknown command verb '${verb}'.\n`, code: 1 }

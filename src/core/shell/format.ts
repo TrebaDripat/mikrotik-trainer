@@ -31,6 +31,25 @@ export const isoDay = (at: number) => {
 /** Mar 16 10:15:02 - так начинаются строки журнала. */
 export const stamp = (at: number) => `${parts(at).month} ${two(parts(at).day)} ${clock(at)}`
 
+const some = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`
+
+/** Давность словами systemd: 2min 5s ago, 3h 12min ago, 1 month 11 days ago. */
+export function ago(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000))
+  const [minute, hour, day, week, month] = [60, 3600, 86_400, 604_800, 2_629_800]
+  const text =
+    s >= month ? `${some(Math.floor(s / month), 'month')} ${some(Math.floor((s % month) / day), 'day')}`
+    : s >= week ? `${some(Math.floor(s / week), 'week')} ${some(Math.floor((s % week) / day), 'day')}`
+    : s >= 2 * day ? some(Math.floor(s / day), 'day')
+    : s >= 25 * hour ? `1 day ${Math.floor((s - day) / hour)}h`
+    : s >= 6 * hour ? `${Math.floor(s / hour)}h`
+    : s >= hour ? `${Math.floor(s / hour)}h ${Math.floor((s % hour) / minute)}min`
+    : s >= 5 * minute ? `${Math.floor(s / minute)}min`
+    : s >= minute ? `${Math.floor(s / minute)}min ${s % minute}s`
+    : `${s}s`
+  return `${text} ago`
+}
+
 /** Время в ls -l: у свежих файлов часы, у старых год. */
 export function listDate(at: number, now: number): string {
   const { month, day, hours, minutes, year } = parts(at)

@@ -236,7 +236,7 @@ const cp = command({ about: 'копирует', flags: { '-r': 'папку вм�
     if (to === found.path) return `'${source}' and '${target}' are the same file`
     const old = find(m, to, ctx.user)
     let next: Machine | FsError
-    if (found.node.kind === 'file' && !isError(old) && old.node.kind === 'file') next = writeFile(m, to, found.node.text, ctx.user)
+    if (found.node.kind === 'file' && !isError(old) && old.node.kind === 'file') next = writeFile(m, to, found.node.text, ctx.user, false, found.node.size)
     else next = copyTree(m, found.path, to, ctx.user, has('-a', '-p') && ctx.user === 'root')
     return isError(next) ? `cannot create regular file '${target}': ${FS_TEXT[next]}` : next
   })

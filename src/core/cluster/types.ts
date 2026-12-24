@@ -16,6 +16,14 @@ export interface KubeNode {
   cpu: number
   mem: number
   created: number
+  /** Здесь живёт управляющая часть. Без неё kubectl молчит и никто ничего не чинит, но готовые поды работают. */
+  control?: true
+  /** Сервер включили, но он ещё грузится: до этого времени узел молчит. */
+  bootAt?: number
+  /** Когда ready менялся последний раз. */
+  since?: number
+  /** Образы, которые узел уже скачал: второй раз качать не надо. */
+  images?: string[]
 }
 
 export interface Probe {
@@ -44,11 +52,19 @@ export interface ContainerSpec {
   limits: { cpu: number | null; mem: number | null }
   readiness: Probe | null
   liveness: Probe | null
+  /** Пока она не прошла, две другие пробы не работают. */
+  startup?: Probe | null
+  /** Имя порта: на него может ссылаться targetPort у Service. */
+  portName?: string
+  /** Чем заменили обычный запуск образа: sleep 3600. */
+  command?: string[]
 }
 
 export interface PodTemplate {
   labels: Record<string, string>
   container: ContainerSpec
+  /** rollout restart дописывает сюда время: шаблон меняется, и поды создаются заново. */
+  annotations?: Record<string, string>
 }
 
 export interface Deployment {
@@ -63,6 +79,17 @@ export interface Deployment {
   created: number
   /** Когда выкатка последний раз продвинулась: по этому времени она считается застрявшей. */
   progressAt: number
+  labels?: Record<string, string>
+  /** Сколько секунд ждать продвижения; обычно 600. */
+  deadline?: number
+  /** Номер выпуска, который уже выкатился до конца. */
+  rolledOut?: number
+  /** Что было шаг назад: по разнице видно, продвинулась ли выкатка. */
+  seen?: { updated: number; old: number; ready: number }
+  /** Число копий, уже розданное ReplicaSet. */
+  sized?: number
+  /** Имена переменных из последнего apply. Дописанное командой set env следующий apply не трогает. */
+  appliedEnv?: string[]
 }
 
 export interface ReplicaSet {
@@ -104,6 +131,23 @@ export interface Pod {
   mem: number
   log: string[]
   previousLog: string[]
+  annotations?: Record<string, string>
+  /** Когда начался прошлый запуск. */
+  lastStart?: number
+  /** Образ сейчас скачивается. */
+  pulling?: boolean
+  /** Сколько раз подряд не вышло: от этого растёт пауза. */
+  tries?: number
+  /** Сколько раз подряд не прошли пробы готовности и живости. */
+  fails?: { ready: number; live: number }
+  /** Проба startup пройдена. */
+  booted?: boolean
+  /** Переменные, с которыми контейнер стартовал: правка ConfigMap их уже не меняет. */
+  env?: Record<string, string>
+  /** Что ответил планировщик, когда не нашёл места. */
+  refused?: string
+  /** Был ли готов, пока узел не замолчал или под не начали удалять: kubectl ещё показывает прежнее 1/1. */
+  wasReady?: boolean
 }
 
 export interface Service {
@@ -115,6 +159,10 @@ export interface Service {
   nodePort: number | null
   clusterIp: string
   created: number
+  labels?: Record<string, string>
+  portName?: string
+  /** targetPort задан именем порта, а не числом. */
+  targetName?: string
 }
 
 export interface Ingress {
@@ -123,12 +171,19 @@ export interface Ingress {
   host: string
   rules: { path: string; service: string; port: number }[]
   created: number
+  labels?: Record<string, string>
+  /** Имя секрета с сертификатом. */
+  tls?: string
 }
 
 export interface Config {
   name: string
+  /** У секрета здесь обычный текст: в base64 его переводит только kubectl. */
   data: Record<string, string>
   created: number
+  labels?: Record<string, string>
+  /** Вид секрета: Opaque, kubernetes.io/tls. */
+  type?: string
 }
 
 export interface Hpa {
@@ -139,6 +194,11 @@ export interface Hpa {
   /** Цель по процессору, % от запрошенного. */
   cpu: number
   created: number
+  labels?: Record<string, string>
+  /** Загрузка при последней проверке, %; null - измерить не вышло. */
+  measured?: number | null
+  /** Чего хотелось за последние пять минут: вниз идут не раньше, чем тихо было всё это время. */
+  wanted?: { at: number; count: number }[]
 }
 
 export interface KubeEvent {
@@ -149,6 +209,10 @@ export interface KubeEvent {
   object: string
   message: string
   count: number
+  /** Когда случилось впервые. */
+  first?: number
+  /** Кто сообщил: kubelet, default-scheduler. */
+  from?: string
 }
 
 export interface Cluster {
@@ -172,8 +236,9 @@ export interface Cluster {
 
 /** Что сейчас видит покупатель: ответ магазина и где запрос остановился. */
 export interface KubeVisit {
-  status: 200 | 500 | 502 | 503 | null
-  /** Имя пода, который ответил. */
+  /** null - ответа не дождались. 404 - дошли, но такой страницы там нет. */
+  status: 200 | 404 | 500 | 502 | 503 | null
+  /** Имя пода, который ответил или должен был ответить. */
   pod: string | null
   /** Где остановился: вход, Service без подов, сам под. */
   stop: 'ingress' | 'service' | 'pod' | null

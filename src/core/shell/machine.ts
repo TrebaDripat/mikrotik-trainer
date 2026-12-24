@@ -1,50 +1,18 @@
-import { join, parentOf } from './fs'
+import { join } from './fs'
+import { folder, linkTo, text, withFiles, withoutFiles, type Entry } from './setup'
 import { APP_PY, SHOP } from './shop'
 import { daemonReload, startUnit } from './systemd'
-import type { Disk, FsNode, Machine } from './types'
+import type { Machine } from './types'
 
-/** Учебный сервер из коробки и помощники, которыми задания меняют его под себя. */
+export { folder, linkTo, patchFile, text, withFiles, withoutFiles } from './setup'
+
+/** Учебный сервер из коробки: голый, с магазином и ноутбук разработчика. */
 
 /** Вторник, 16 марта 2027, 10:15 по UTC. */
 export const START = Date.UTC(2027, 2, 16, 10, 15, 0)
 const DAY = 86_400_000
 export const GB = 1024 ** 3
 export const MB = 1024 ** 2
-
-interface Look {
-  mode?: number
-  owner?: string
-  group?: string
-  /** Сколько дней назад меняли. */
-  days?: number
-  size?: number
-}
-type Entry = string | { dir: true; look?: Look } | { text: string; look?: Look } | { link: string; look?: Look }
-
-/** Папка с особыми правами. */
-export const folder = (look: Look = {}): Entry => ({ dir: true, look })
-/** Файл с особыми правами, владельцем, возрастом или размером. */
-export const text = (body: string, look: Look = {}): Entry => ({ text: body, look })
-export const linkTo = (to: string, look: Look = {}): Entry => ({ link: to, look })
-
-/** Добавить на сервер файлы от имени системы. Недостающие папки появляются сами, владелец у них тот же, что у файла. */
-export function withFiles(m: Machine, files: Record<string, Entry>): Machine {
-  const disk: Disk = { ...m.disk }
-  for (const [path, entry] of Object.entries(files)) {
-    const body = typeof entry === 'string' ? { text: entry } : entry
-    const { mode, owner = 'root', group = owner === 'root' ? 'root' : (m.users[owner]?.groups[0] ?? owner), days = 0, size }: Look = body.look ?? {}
-    const base = { owner, group, mtime: m.now - days * DAY }
-    const lost: string[] = []
-    for (let dir = parentOf(path); !disk[dir]; dir = parentOf(dir)) lost.push(dir)
-    for (const dir of lost.reverse()) disk[dir] = { kind: 'dir', mode: 0o755, ...base }
-    const node: FsNode = 'text' in body ? { kind: 'file', text: body.text, mode: mode ?? 0o644, ...base, ...(size !== undefined && { size }) } : 'link' in body ? { kind: 'link', to: body.link, mode: 0o777, ...base } : { kind: 'dir', mode: mode ?? 0o755, ...base }
-    disk[path] = node
-  }
-  return { ...m, disk }
-}
-
-/** Убрать файлы или папки целиком, без вопросов о правах. */
-export const withoutFiles = (m: Machine, ...paths: string[]): Machine => ({ ...m, disk: Object.fromEntries(Object.entries(m.disk).filter(([at]) => !paths.some((path) => at === path || at.startsWith(`${path}/`)))) })
 
 export const NGINX_SITE = `server {
     listen 80;
@@ -115,6 +83,28 @@ ${more}ExecStart=${start}
 [Install]
 WantedBy=multi-user.target
 `
+
+const unitText = { mode: 0o644, days: 60 }
+/** Что кладёт на диск пакет nginx. Сайты в него не входят. */
+export const NGINX_FILES: Record<string, Entry> = {
+  '/etc/nginx/nginx.conf': text(NGINX_MAIN, { days: 90 }),
+  '/etc/nginx/mime.types': text('types { text/html html; }\n', { days: 90 }),
+  '/etc/nginx/sites-available': folder({ days: 90 }),
+  '/etc/nginx/sites-enabled': folder({ days: 90 }),
+  '/usr/sbin/nginx': text('', { mode: 0o755, days: 60 }),
+  '/usr/lib/systemd/system/nginx.service': text(unit('A high performance web server and a reverse proxy server', '/usr/sbin/nginx -g "daemon on; master_process on;"', 'Type=forking\nExecReload=/usr/sbin/nginx -s reload\n'), unitText),
+  '/var/log/nginx': folder({ owner: 'root', group: 'adm', mode: 0o755, days: 1 }),
+  '/var/log/nginx/access.log': text('', { mode: 0o640, owner: 'www-data', group: 'adm' }),
+  '/var/log/nginx/error.log': text('', { mode: 0o640, owner: 'www-data', group: 'adm' }),
+}
+const timer = (about: string, body: string) => `[Unit]\nDescription=${about}\n\n[Timer]\n${body}Persistent=true\n\n[Install]\nWantedBy=timers.target\n`
+/** Что кладёт пакет certbot: таймер дважды в сутки спрашивает, не пора ли продлить. */
+export const CERTBOT_FILES: Record<string, Entry> = {
+  '/usr/lib/systemd/system/certbot.timer': text(timer('Run certbot twice daily', 'OnCalendar=*-*-* 00,12:00:00\nRandomizedDelaySec=43200\n'), unitText),
+  '/usr/lib/systemd/system/certbot.service': text('[Unit]\nDescription=Certbot\nDocumentation=https://certbot.eff.org/docs\n\n[Service]\nType=oneshot\nExecStart=/usr/bin/certbot -q renew\nPrivateTmp=true\n', unitText),
+  '/etc/letsencrypt/renewal-hooks/deploy': folder({ days: 60 }),
+  '/var/log/letsencrypt': folder({ mode: 0o700, days: 1 }),
+}
 
 export const DATABASE_URL = `postgresql://${SHOP.database.user}:${SHOP.database.password}@localhost:5432/${SHOP.database.name}`
 
@@ -189,7 +179,7 @@ const BLANK: Machine = {
   nextPid: 812,
   units: {},
   journal: [],
-  packages: { nginx: '1.24.0-2ubuntu7', 'postgresql-16': '16.11-0ubuntu0.24.04.1', python3: '3.12.3-0ubuntu2', curl: '8.5.0-2ubuntu10.6', openssl: '3.0.13-0ubuntu3.6', cron: '3.0pl1-184ubuntu2', jq: '1.7.1-3build1' },
+  packages: { nginx: '1.24.0-2ubuntu7', 'postgresql-16': '16.11-0ubuntu0.24.04.1', python3: '3.12.3-0ubuntu2', curl: '8.5.0-2ubuntu10.6', openssl: '3.0.13-0ubuntu3.6', cron: '3.0pl1-184ubuntu2', jq: '1.7.1-3build1', certbot: '2.9.0-1', 'bind9-dnsutils': '1:9.18.39-0ubuntu0.24.04.2', lsof: '4.95.0-1build3' },
   crontabs: {},
   dns: { localhost: '127.0.0.1', 'shop-1': '127.0.1.1', 'shop.example': SHOP.publicIp, 'registry.shop.example': '10.0.0.40', 'archive.ubuntu.com': '198.51.100.40' },
   firewall: { on: true, allow: [22, 80, 443] },
@@ -229,7 +219,7 @@ export function bareServer(): Machine {
     '/usr/sbin/cron': text('', { mode: 0o755, days: 60 }),
     '/usr/sbin/sshd': text('', { mode: 0o755, days: 60 }),
     '/usr/local/bin': folder({ days: 200 }),
-    '/usr/lib/systemd/system/ssh.service': text(unit('OpenBSD Secure Shell server', '/usr/sbin/sshd -D'), { days: 60 }),
+    '/usr/lib/systemd/system/ssh.service': text(unit('OpenBSD Secure Shell server', '/usr/sbin/sshd -D', 'ExecReload=/usr/sbin/sshd -t\nExecReload=/bin/kill -HUP $MAINPID\n'), { days: 60 }),
     '/usr/lib/systemd/system/cron.service': text(unit('Regular background program processing daemon', '/usr/sbin/cron -f -P'), { days: 60 }),
     '/var/log/auth.log': text('', { mode: 0o640, owner: 'root', group: 'adm' }),
     '/var/log/syslog': text('', { mode: 0o640, owner: 'root', group: 'adm' }),
@@ -254,12 +244,15 @@ export function shopServer(): Machine {
   const bare = bareServer()
   const m: Machine = { ...bare, packages: BLANK.packages, orders: SHOP.orders }
   const files = withFiles(m, {
-    '/etc/nginx/nginx.conf': text(NGINX_MAIN, { days: 90 }),
-    '/etc/nginx/mime.types': text('types { text/html html; }\n', { days: 90 }),
+    ...NGINX_FILES,
+    ...CERTBOT_FILES,
     '/etc/nginx/sites-available/shop': text(NGINX_SITE, { days: 34 }),
     '/etc/nginx/sites-enabled/shop': linkTo('/etc/nginx/sites-available/shop', { days: 34 }),
-    '/etc/letsencrypt/live/shop.example/fullchain.pem': text(certText(START - 26 * DAY, START + 64 * DAY), { days: 26 }),
+    '/etc/letsencrypt/live': folder({ mode: 0o700, days: 120 }),
+    // С 10 февраля 2027 года Let's Encrypt выдаёт сертификаты на 64 дня: этому 26, осталось 38.
+    '/etc/letsencrypt/live/shop.example/fullchain.pem': text(certText(START - 26 * DAY, START + 38 * DAY), { days: 26 }),
     '/etc/letsencrypt/live/shop.example/privkey.pem': text('учебный ключ, настоящего здесь нет\n', { mode: 0o600, days: 26 }),
+    '/etc/letsencrypt/renewal/shop.example.conf': text('version = 2.9.0\nfullchain = /etc/letsencrypt/live/shop.example/fullchain.pem\nprivkey = /etc/letsencrypt/live/shop.example/privkey.pem\n\n[renewalparams]\nauthenticator = webroot\nwebroot_path = /var/www/shop,\nkey_type = ecdsa\n', { days: 26 }),
     '/etc/shop/app.env': text(APP_ENV, { mode: 0o640, group: 'shop', days: 34 }),
     '/etc/systemd/system/shop-api.service': text(API_UNIT, { days: 34 }),
     '/etc/systemd/system/shop-worker.service': text(API_UNIT.replace('Shop API', 'Shop worker').replace('app.py', 'worker.py'), { days: 34 }),
@@ -270,18 +263,15 @@ export function shopServer(): Machine {
     '/opt/shop/requirements.txt': text('psycopg==3.2.10\nredis==6.4.0\n', { owner: 'shop', days: 12 }),
     '/opt/shop/shop': folder({ owner: 'shop', days: 12 }),
     '/srv/backups': folder({ owner: 'deploy', days: 1 }),
-    '/usr/sbin/nginx': text('', { mode: 0o755, days: 60 }),
     '/usr/lib/postgresql/16/bin/postgres': text('', { mode: 0o755, days: 60 }),
-    '/usr/lib/systemd/system/nginx.service': text(unit('A high performance web server and a reverse proxy server', '/usr/sbin/nginx -g "daemon on; master_process on;"', 'Type=forking\nExecReload=/usr/sbin/nginx -s reload\n'), { days: 60 }),
+    '/usr/lib/systemd/system/dpkg-db-backup.timer': text(timer('Daily dpkg database backup timer', 'OnCalendar=daily\nAccuracySec=1h\n'), unitText),
     '/usr/lib/systemd/system/postgresql.service': text(unit('PostgreSQL RDBMS', '/usr/lib/postgresql/16/bin/postgres -D /var/lib/postgresql/16/main', 'Type=notify\nUser=postgres\n'), { days: 60 }),
     '/var/lib/postgresql/16/main': folder({ owner: 'postgres', mode: 0o700, days: 1 }),
-    '/var/log/nginx': folder({ owner: 'root', group: 'adm', mode: 0o755, days: 1 }),
     '/var/log/nginx/access.log': text(accessLog(START), { mode: 0o640, owner: 'www-data', group: 'adm' }),
-    '/var/log/nginx/error.log': text('', { mode: 0o640, owner: 'www-data', group: 'adm' }),
     '/var/www/shop/index.html': text(INDEX_HTML, { days: 34 }),
     '/var/www/shop/shop.js': text('fetch("/api/products").then((r) => r.json()).then(show)\n', { days: 34 }),
   })
-  return boot(files, ['postgresql', 'shop-api', 'shop-worker', 'nginx'])
+  return boot(files, ['postgresql', 'shop-api', 'shop-worker', 'nginx', 'certbot.timer', 'dpkg-db-backup.timer'])
 }
 
 /** Ноутбук разработчика: на нём живут Git, Docker и kubectl. Папки проекта добавляет стенд. */
@@ -301,13 +291,6 @@ export function laptop(): Machine {
     firewall: { on: false, allow: [] },
   }
   return withFiles(withoutFiles(m, '/home/deploy'), { '/home/dev': folder({ owner: 'dev', days: 90 }) })
-}
-
-/** Правка файла от имени системы: удобно, чтобы сломать стенд. */
-export function patchFile(m: Machine, path: string, change: (body: string) => string): Machine {
-  const node = m.disk[path]
-  if (node?.kind !== 'file') throw new Error(`на стенде нет файла ${path}`)
-  return { ...m, disk: { ...m.disk, [path]: { ...node, text: change(node.text), size: undefined } } }
 }
 
 export { daemonReload, join }

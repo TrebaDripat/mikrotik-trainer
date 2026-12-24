@@ -1,6 +1,8 @@
 import type { Manual } from '@/shared/bench/types'
 import { isResult, parseArgs } from '../args'
+import { SHELL_PID } from '../expand'
 import { clock, parts, table, two } from '../format'
+import { jobsOf } from '../run'
 import { log, putUnit, startUnit, unitOf, parseUnit } from '../systemd'
 import type { Command, Machine, Proc, Result } from '../types'
 
@@ -10,12 +12,24 @@ const memUsed = (m: Machine) => Math.min(m.memTotal - 40, m.memBase + m.procs.re
 const load = (m: Machine) => m.procs.reduce((sum, proc) => sum + proc.cpu, 0) / 100
 const mebi = (mb: number) => (mb >= 1024 ? `${(mb / 1024).toFixed(mb >= 10240 ? 0 : 1)}Gi` : `${Math.round(mb)}Mi`)
 const started = (m: Machine, at: number) => (m.now - at < 86_400_000 ? clock(at).slice(0, 5) : `${parts(at).month}${two(parts(at).day)}`)
-const spent = (m: Machine, proc: Proc) => {
-  const seconds = Math.floor(((m.now - proc.started) / 1000) * (proc.cpu / 100))
-  return `${Math.floor(seconds / 60)}:${two(seconds % 60)}`
+const secondsOf = (m: Machine, proc: Proc) => Math.floor(((m.now - proc.started) / 1000) * (proc.cpu / 100))
+/** Сколько процессорного времени съел: 414:32 в ps aux и top. */
+const spent = (m: Machine, proc: Proc) => `${Math.floor(secondsOf(m, proc) / 60)}:${two(secondsOf(m, proc) % 60)}`
+/** То же, но с часами: 06:54:32 в ps -ef. */
+const spentHours = (m: Machine, proc: Proc) => {
+  const seconds = secondsOf(m, proc)
+  return [seconds / 3600, (seconds / 60) % 60, seconds % 60].map((part) => two(Math.floor(part))).join(':')
 }
 /** Система сама тоже состоит из процессов: без первого номера список выглядел бы ненастоящим. */
 const everyone = (m: Machine): Proc[] => [{ pid: 1, ppid: 0, user: 'root', command: '/sbin/init', cpu: 0, mem: 13, started: m.boot, stat: 'Ss', ports: [] }, ...m.procs]
+
+/** Колонки ps стоят на своих местах при любых числах: влево прижаты имена, вправо числа. */
+const COLUMNS = {
+  aux: [-8, 7, 4, 4, 6, 5, -8, -4, -5, 6],
+  full: [-8, 7, 7, 2, -5, -8, 8],
+  own: [7, -8, 8],
+}
+const psTable = (rows: string[][], widths: number[]) => rows.map((row) => `${row.map((cell, index) => ((widths[index] ?? 0) > 0 ? cell.padStart(widths[index]!) : cell.padEnd(-(widths[index] ?? 0)))).join(' ')}\n`).join('')
 
 const psManual: Manual = { about: 'список работающих программ', flags: { '-e': 'все, а не только свои', '-f': 'подробно', '--sort': 'по чему сортировать: -%mem - сначала прожорливые' }, args: ['aux: все программы всех людей, подробно'] }
 const ps: Command = {
@@ -31,10 +45,11 @@ const ps: Command = {
     if (/cpu/.test(key)) list.sort((a, b) => (key.startsWith('-') ? b.cpu - a.cpu : a.cpu - b.cpu))
     if (bsd) {
       const rows = list.map((proc) => [proc.user, String(proc.pid), proc.cpu.toFixed(1), ((proc.mem / m.memTotal) * 100).toFixed(1), String(Math.round(proc.mem * 3400)), String(Math.round(proc.mem * 1024)), proc.unit || proc.pid === 1 ? '?' : 'pts/0', proc.stat, started(m, proc.started), spent(m, proc), proc.command])
-      return { out: table([['USER', 'PID', '%CPU', '%MEM', 'VSZ', 'RSS', 'TTY', 'STAT', 'START', 'TIME', 'COMMAND'], ...rows], { right: [1, 2, 3, 4, 5, 9] }) }
+      return { out: psTable([['USER', 'PID', '%CPU', '%MEM', 'VSZ', 'RSS', 'TTY', 'STAT', 'START', 'TIME', 'COMMAND'], ...rows], COLUMNS.aux) }
     }
-    if (opts.has('-e')) return { out: table([['UID', 'PID', 'PPID', 'C', 'STIME', 'TTY', 'TIME', 'CMD'], ...list.map((proc) => [proc.user, String(proc.pid), String(proc.ppid), String(Math.round(proc.cpu)), started(m, proc.started), proc.unit || proc.pid === 1 ? '?' : 'pts/0', `00:${spent(m, proc).padStart(5, '0')}`, proc.command])], { right: [1, 2, 3] }) }
-    return { out: table([['PID', 'TTY', 'TIME', 'CMD'], ['2214', 'pts/0', '00:00:00', 'bash'], [String(m.nextPid), 'pts/0', '00:00:00', 'ps']], { right: [0] }) }
+    if (opts.has('-e')) return { out: psTable([['UID', 'PID', 'PPID', 'C', 'STIME', 'TTY', 'TIME', 'CMD'], ...list.map((proc) => [proc.user, String(proc.pid), String(proc.ppid), String(Math.round(proc.cpu)), started(m, proc.started), proc.unit || proc.pid === 1 ? '?' : 'pts/0', spentHours(m, proc), proc.command])], COLUMNS.full) }
+    const mine = jobsOf(m).map((proc) => [String(proc.pid), 'pts/0', spentHours(m, proc), proc.command.split(' ')[0]!.split('/').at(-1)!])
+    return { out: psTable([['PID', 'TTY', 'TIME', 'CMD'], [String(SHELL_PID), 'pts/0', '00:00:00', 'bash'], ...mine, [String(m.nextPid), 'pts/0', '00:00:00', 'ps']], COLUMNS.own) }
   },
 }
 
@@ -93,9 +108,13 @@ export function killProc(m: Machine, pid: number, signal: 'TERM' | 'KILL'): Mach
 function kill(m: Machine, user: string, pids: string[], signal: 'TERM' | 'KILL', name = 'kill'): Result {
   let now = m
   let err = ''
+  const jobs = jobsOf(m)
   for (const word of pids) {
-    const proc = everyone(now).find((item) => String(item.pid) === word)
-    if (!proc) err += `-bash: ${name}: (${word}) - No such process\n`
+    // %1 - первая фоновая задача этого терминала.
+    const job = /^%(\d+)$/.exec(word)
+    const proc = job ? jobs[Number(job[1]) - 1] : everyone(now).find((item) => String(item.pid) === word)
+    if (!proc && job) err += `-bash: ${name}: ${word}: no such job\n`
+    else if (!proc) err += `-bash: ${name}: (${word}) - No such process\n`
     else if (user !== 'root' && proc.user !== user) err += `-bash: ${name}: (${word}) - Operation not permitted\n`
     else if (proc.pid !== 1) now = killProc(now, proc.pid, signal)
   }
@@ -116,7 +135,7 @@ export const commands: Record<string, Command> = {
   uptime: { manual: { about: 'сколько сервер работает без перезагрузки и как он загружен' }, run: ({ m }) => ({ out: ` ${clock(m.now)} up ${uptimeText(m)},  1 user,  load average: ${[1, 0.92, 0.8].map((share) => (load(m) * share).toFixed(2)).join(', ')}\n` }) },
   nproc: { manual: { about: 'сколько ядер у процессора' }, run: ({ m }) => ({ out: `${m.cpus}\n` }) },
   kill: {
-    manual: { about: 'останавливает процесс по номеру', flags: { '-9': 'убить сразу, не дав закончить дела', '-15': 'вежливо попросить закончить; так и без ключа' }, args: ['номер процесса, PID'] },
+    manual: { about: 'останавливает процесс по номеру', flags: { '-9': 'убить сразу, не дав закончить дела', '-15': 'вежливо попросить закончить; так и без ключа' }, args: ['номер процесса, PID, или %1 — первая фоновая задача'] },
     run: ({ m, args, user }) => {
       const { signal, rest } = splitSignal(args)
       return rest.length === 0 ? { err: 'kill: usage: kill [-s sigspec | -n signum | -sigspec] pid | jobspec ... or kill -l [sigspec]\n', code: 2 } : kill(m, user, rest, signal)

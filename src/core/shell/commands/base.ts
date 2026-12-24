@@ -2,6 +2,7 @@ import { bold } from '@/shared/bench/ansi'
 import type { Manual } from '@/shared/bench/types'
 import { isResult, notHere, parseArgs } from '../args'
 import { clock, isoDay, parts, two } from '../format'
+import { SHELL_PID } from '../expand'
 import { exists, find, homeOf, isError, readFile } from '../fs'
 import { COMMANDS, runScript, TOPICS } from '../run'
 import type { Command, Machine, Result } from '../types'
@@ -15,7 +16,8 @@ const help: Command = {
     const usable = (command: Command) => !command.pkg || Boolean(m.packages[command.pkg])
     if (name) return man.run({ m, name: 'man', args: [name], user: m.user, env: {}, stdin: null, tty: true })
     const shown = TOPICS.map(({ topic: title, commands }) => {
-      const names = Object.keys(commands).filter((word) => usable(commands[word]!))
+      // Одно имя могут дать два раздела: показываем там, чья команда работает.
+      const names = Object.keys(commands).filter((word) => usable(commands[word]!) && COMMANDS[word] === commands[word])
       return names.length > 0 ? `${bold(title)}\n  ${names.join('  ')}\n` : ''
     })
     return { out: `${shown.join('')}\nПодробно об одной: man ls. Дописать слово: Tab. Прошлые команды: стрелка вверх.\nМожно соединять через |, >, && и ставить впереди sudo.\n` }
@@ -138,6 +140,17 @@ const bash: Command = {
   },
 }
 
+const sleep: Command = {
+  manual: { about: 'ждёт', args: ['сколько секунд'] },
+  run: ({ m, user, args: [time = '0'], background }) => {
+    const [, count, unit = ''] = /^([\d.]+)([smhd]?)$/.exec(time) ?? []
+    if (count === undefined) return { err: `sleep: invalid time interval ‘${time}’\nTry 'sleep --help' for more information.\n`, code: 1 }
+    const until = m.now + Number(count) * 1000 * ({ m: 60, h: 3600, d: 86_400 }[unit] ?? 1)
+    if (!background) return { m: { ...m, now: until } }
+    return { m: { ...m, nextPid: m.nextPid + 1, procs: [...m.procs, { pid: m.nextPid, ppid: SHELL_PID, user, command: `sleep ${time}`, cpu: 0, mem: 1.9, started: m.now, stat: 'S', ports: [], until }] } }
+  },
+}
+
 const quiet = (code: number, about: string): Command => ({ manual: { about }, run: () => ({ code }) })
 
 export const commands: Record<string, Command> = {
@@ -169,7 +182,7 @@ export const commands: Record<string, Command> = {
   sh: bash,
   exit,
   logout: exit,
-  sleep: { manual: { about: 'ждёт', args: ['сколько секунд'] }, run: ({ m, args: [time = '0'] }) => ({ m: { ...m, now: m.now + (parseFloat(time) || 0) * 1000 } }) },
+  sleep,
   true: quiet(0, 'ничего не делает и всегда говорит «вышло»'),
   false: quiet(1, 'ничего не делает и всегда говорит «не вышло»'),
   test: { builtin: true, manual: { about: 'проверяет условие: есть ли файл, равны ли слова', flags: { '-f': 'это файл', '-d': 'это папка', '-e': 'это существует' }, args: ['что проверить'] }, run: test },

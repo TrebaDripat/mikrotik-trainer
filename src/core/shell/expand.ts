@@ -16,12 +16,15 @@ export interface Scope {
 
 export class UnboundError extends Error {}
 
+/** Номер процесса самой оболочки: его печатает $$, а у фоновых задач он в колонке PPID. */
+export const SHELL_PID = 2214
+
 function variable(name: string, scope: Scope): string {
   const { m, params } = scope
   if (name === '?') return String(m.last)
   if (name === '#') return String(Math.max(0, params.length - 1))
   if (name === '@' || name === '*') return params.slice(1).join(' ')
-  if (name === '$') return '2214'
+  if (name === '$') return String(SHELL_PID)
   if (/^\d$/.test(name)) return params[Number(name)] ?? ''
   const builtin: Record<string, string> = { HOME: homeOf(m, m.user), USER: m.user, PWD: m.cwd, HOSTNAME: m.host, SHELL: '/bin/bash', PATH: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin', LANG: 'C.UTF-8' }
   const value = m.vars[name] ?? builtin[name]

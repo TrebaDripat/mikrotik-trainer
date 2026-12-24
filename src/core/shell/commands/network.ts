@@ -1,15 +1,47 @@
 import type { Manual } from '@/shared/bench/types'
 import { isResult, notHere, parseArgs } from '../args'
+import { publishedAt } from '../docker/net'
+import { askContainer } from '../docker/serve'
 import { table } from '../format'
-import { FS_TEXT, isError, writeFile } from '../fs'
-import { visit } from '../visit'
+import { FS_TEXT, isError, textOf, writeFile } from '../fs'
+import { SHOP } from '../shop'
+import { visit, type Ask, type Visit } from '../visit'
 import type { Command, Machine, Result } from '../types'
 
 export const topic = 'Сеть'
 
-/** Имя превращается в адрес: сначала /etc/hosts и службы DNS, потом как есть. */
-export const resolve = (m: Machine, host: string): string | null => (/^\d+(\.\d+){3}$/.test(host) ? host : (m.dns[host] ?? null))
-const isSelf = (m: Machine, ip: string) => ip.startsWith('127.') || ip === m.ip || ip === '203.0.113.80'
+/** Имя превращается в адрес: сначала файл /etc/hosts, потом служба DNS. */
+export function resolve(m: Machine, host: string): string | null {
+  if (/^\d+(\.\d+){3}$/.test(host)) return host
+  for (const line of textOf(m, '/etc/hosts').split('\n')) {
+    const [ip = '', ...names] = line.replace(/#.*/, '').trim().split(/\s+/)
+    if (ip.includes('.') && names.includes(host)) return ip
+  }
+  return m.dns[host] ?? null
+}
+export const isSelf = (m: Machine, ip: string) => ip.startsWith('127.') || ip === m.ip || ip === SHOP.publicIp
+
+/** Работающий контейнер с этим адресом: с самого сервера до него можно дотянуться и без проброшенных портов. */
+export const containerAt = (m: Machine, ip: string) => m.docker?.containers.find((item) => item.state === 'running' && Object.values(item.ips).includes(ip))
+
+/** Постучать в порт с самого сервера. far - чужая машина: что там слушает, учебный сервер не знает. */
+export function knock(m: Machine, ip: string, port: number): 'open' | 'refused' | 'timeout' | 'far' {
+  const box = containerAt(m, ip)
+  if (box) return box.listen.some((item) => item.port === port && item.proto === 'tcp' && item.ip !== '127.0.0.1') ? 'open' : 'refused'
+  if (!isSelf(m, ip)) return 'far'
+  const street = ip === SHOP.publicIp
+  // Проброшенный порт контейнера экран не закрывает: пакет раньше забирает Docker.
+  if (publishedAt(m, port, !street)) return 'open'
+  // На внешний адрес запрос приходит с улицы, через сетевой экран.
+  if (street && m.firewall.on && !m.firewall.allow.includes(port)) return 'timeout'
+  return m.procs.some((proc) => !proc.container && proc.ports.some((item) => item.proto === 'tcp' && item.port === port && ['0.0.0.0', '[::]', '*', ip].includes(item.ip))) ? 'open' : 'refused'
+}
+
+/** Спросить с самого сервера: у магазина, у программы на порту или прямо у контейнера. */
+export function request(m: Machine, ip: string, ask: Required<Omit<Ask, 'from'>>, agent: string): Omit<Visit, 'location'> & { location?: string } {
+  const box = containerAt(m, ip)
+  return box ? askContainer(m, box, ask.port, false, { ...ask, client: ip.replace(/\d+$/, '1'), agent }) : visit(m, { ...ask, from: 'inside' })
+}
 
 const REASON: Record<number, string> = { 200: 'OK', 201: 'Created', 301: 'Moved Permanently', 400: 'Bad Request', 403: 'Forbidden', 404: 'Not Found', 405: 'Method Not Allowed', 500: 'Internal Server Error', 502: 'Bad Gateway', 503: 'Service Unavailable', 504: 'Gateway Timeout' }
 
@@ -41,11 +73,14 @@ const curl: Command = {
       const fail = (code: number, text: string): Result => ({ m, out: '', err: quiet ? err : `${err}curl: (${code}) ${text}\n`, code })
       if (!ip) return fail(6, `Could not resolve host: ${host}`)
       if (opts.has('-v')) err += `* Host ${host}:${port} was resolved.\n*   Trying ${ip}:${port}...\n`
-      if (!isSelf(m, ip)) return fail(28, `Failed to connect to ${host} port ${port} after 135000 ms: Couldn't connect to server`)
+      const door = knock(m, ip, port)
+      if (door === 'far' || door === 'timeout') return fail(28, `Failed to connect to ${host} port ${port} after 135000 ms: Couldn't connect to server`)
+      if (door === 'refused') return fail(7, `Failed to connect to ${host} port ${port} after 0 ms: Couldn't connect to server`)
       const method = opts.get('-X') ?? (opts.has('-d') ? 'POST' : opts.has('-I') ? 'HEAD' : 'GET')
-      const answer = visit(m, { scheme: scheme as 'http' | 'https', host, port, path, method: method === 'HEAD' ? 'GET' : method, from: 'inside', insecure: opts.has('-k') })
+      const answer = request(m, ip, { scheme: scheme as 'http' | 'https', host, port, path, method: method === 'HEAD' ? 'GET' : method, insecure: opts.has('-k') }, 'curl/8.5.0')
       m = answer.m
       if (answer.failure === 'expired') return fail(60, `SSL certificate problem: certificate has expired\nMore details here: https://curl.se/docs/sslcerts.html\n\ncurl failed to verify the legitimacy of the server and therefore could not\nestablish a secure connection to it. To learn more about this situation and\nhow to fix it, please visit the web page mentioned above.`)
+      if (answer.failure === 'reset') return fail(56, 'Recv failure: Connection reset by peer')
       if (answer.status === null) return fail(7, `Failed to connect to ${host} port ${port} after 0 ms: Couldn't connect to server`)
       if (answer.status === 301 && opts.has('-L') && answer.location) {
         url = answer.location

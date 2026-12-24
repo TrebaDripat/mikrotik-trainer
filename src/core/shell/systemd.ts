@@ -121,6 +121,11 @@ export function startUnit(m: Machine, name: string): Outcome {
   if (!unit) return { m, err: `Failed to start ${unitName(name)}: Unit ${unitName(name)} not found.\n`, code: 5 }
   if (unit.active === 'active') return { m, err: '', code: 0 }
   const label = `${unit.name} - ${descriptionOf(unit)}`
+  // Таймер и сокет - не программы: процесса у них нет, они только ждут часа или гостя.
+  if (/\.(timer|socket)$/.test(unit.name)) {
+    const waits = unit.name.endsWith('.timer')
+    return { m: systemd(putUnit(m, { ...unit, active: 'active', sub: waits ? 'waiting' : 'listening', since: m.now }), unit.name, [`${waits ? 'Started' : 'Listening on'} ${label}.`]), err: '', code: 0 }
+  }
   const Service = parseUnit(unit.loaded).Service ?? {}
   const restart = Service.Restart?.at(-1) ?? 'no'
   const pause = parseFloat(Service.RestartSec?.at(-1) ?? '0.1') * 1000 || 100
@@ -153,7 +158,7 @@ export function stopUnit(m: Machine, name: string): Outcome {
   if (unit.active === 'inactive' || unit.active === 'failed') return { m: putUnit(m, { ...unit, active: 'inactive', sub: 'dead' }), err: '', code: 0 }
   const label = `${unit.name} - ${descriptionOf(unit)}`
   const stopped = putUnit({ ...m, procs: m.procs.filter((proc) => proc.unit !== unit.name) }, { ...unit, active: 'inactive', sub: 'dead', pid: null, since: m.now, running: undefined })
-  return { m: systemd(stopped, unit.name, [`Stopping ${label}...`, `${unit.name}: Deactivated successfully.`, `Stopped ${label}.`]), err: '', code: 0 }
+  return { m: systemd(stopped, unit.name, [...(/\.(timer|socket)$/.test(unit.name) ? [] : [`Stopping ${label}...`]), `${unit.name}: Deactivated successfully.`, `${unit.name.endsWith('.socket') ? 'Closed' : 'Stopped'} ${label}.`]), err: '', code: 0 }
 }
 
 export function restartUnit(m: Machine, name: string): Outcome {
@@ -221,7 +226,7 @@ export function reboot(m: Machine): Machine {
   // База раньше программ, программы раньше nginx.
   const rank = (name: string) => (/postgres|redis/.test(name) ? 0 : /nginx/.test(name) ? 2 : 1)
   return Object.values(cold.units)
-    .filter((unit) => unit.enabled && unit.name.endsWith('.service'))
+    .filter((unit) => unit.enabled)
     .sort((a, b) => rank(a.name) - rank(b.name))
     .reduce((now, unit) => startUnit(now, unit.name).m, cold)
 }

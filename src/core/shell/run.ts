@@ -1,9 +1,12 @@
 import type { Manual, RunResult } from '@/shared/bench/types'
 import { plain } from '@/shared/bench/ansi'
-import { tokenize, type Op, type Token, type Word } from '@/shared/bench/tokens'
-import { completePath, expandWord, UnboundError, type Scope } from './expand'
+import { tokenize, type Op, type Word } from '@/shared/bench/tokens'
+import { cannotOpen, cannotRun, LIVE, noSpace, notFound, syntaxError, unclosed, type Voice } from './complaints'
+import { crontabOwner, saveCrontab } from './cron'
+import { expandWord, SHELL_PID, UnboundError, type Scope } from './expand'
 import { absolute, allowed, exists, find, FS_TEXT, homeOf, isError, readFile, textOf, writeFile } from './fs'
-import type { Command, CommandFile, Machine, Result } from './types'
+import { parse, type Stage } from './parse'
+import type { Command, CommandFile, Ctx, Machine, Result } from './types'
 
 /**
  * Учебная оболочка: разбирает строку так же, как bash, и запускает команды из папки commands.
@@ -15,19 +18,7 @@ export const TOPICS = Object.values(FILES).filter((file) => file.commands)
 export const COMMANDS: Record<string, Command> = Object.assign({}, ...TOPICS.map((file) => file.commands))
 export const MANUALS: Record<string, Manual> = Object.fromEntries(Object.entries(COMMANDS).map(([name, command]) => [name, command.manual]))
 
-/** Команды, которых на сервере нет, а Ubuntu знает, из какого они пакета. */
-const FROM_PACKAGE: Record<string, string> = { nginx: 'nginx', docker: 'docker.io', tree: 'tree', htop: 'htop', jq: 'jq', dig: 'bind9-dnsutils', ansible: 'ansible-core', lsof: 'lsof', certbot: 'certbot' }
-
 const BIN = /^\/(usr\/)?(local\/)?s?bin\//
-
-interface Stage {
-  words: Word[]
-  redirects: { op: Op['text']; target: Word | null }[]
-}
-interface Pipeline {
-  stages: Stage[]
-  when: '&&' | '||' | ';'
-}
 
 /** Что накопилось, пока строка или скрипт выполняются. */
 interface Run {
@@ -41,55 +32,19 @@ interface Run {
   stopped?: true
 }
 
-interface Shell {
+interface Shell extends Voice {
   user: string
   params: string[]
-  /** Имя скрипта для ошибок; у живой оболочки - «-bash». */
-  who: string
   strict: { e: boolean; u: boolean; pipefail: boolean }
   /** Ответ идёт на экран, а не в $(…). */
   tty: boolean
   depth: number
 }
 
-const syntaxError = (text: string): string => `-bash: syntax error near unexpected token \`${text}'\n`
+/** Что достаётся программе от оболочки: переменные, ввод и место, куда смотрит её ответ. */
+type Io = { env: Record<string, string> } & Pick<Ctx, 'stdin' | 'tty' | 'errTty' | 'background'>
 
-function parse(tokens: Token[]): Pipeline[] | string {
-  const lines: Pipeline[] = []
-  let when: Pipeline['when'] = ';'
-  let stages: Stage[] = []
-  let stage: Stage = { words: [], redirects: [] }
-  const endStage = () => {
-    if (stage.words.length === 0 && stage.redirects.length === 0) return false
-    stages.push(stage)
-    stage = { words: [], redirects: [] }
-    return true
-  }
-  for (let at = 0; at < tokens.length; at++) {
-    const token = tokens[at]!
-    if (token.kind === 'word') {
-      stage.words.push(token)
-      continue
-    }
-    const { text } = token
-    if (text === '2>&1') stage.redirects.push({ op: text, target: null })
-    else if (text === '|') {
-      if (!endStage()) return syntaxError('|')
-    } else if (text === '&&' || text === '||' || text === ';' || text === '&') {
-      if (!endStage()) return syntaxError(text)
-      lines.push({ stages, when })
-      stages = []
-      when = text === '&' ? ';' : text
-    } else {
-      const target = tokens[++at]
-      if (target?.kind !== 'word') return syntaxError(target?.text ?? 'newline')
-      stage.redirects.push({ op: text, target })
-    }
-  }
-  if (endStage()) lines.push({ stages, when })
-  else if (stages.length > 0 || when === '&&' || when === '||') return syntaxError('newline')
-  return lines
-}
+const RELAXED = { e: false, u: false, pipefail: false }
 
 const scopeOf = (m: Machine, shell: Shell): Scope => ({
   m,
@@ -102,7 +57,8 @@ const scopeOf = (m: Machine, shell: Shell): Scope => ({
 const envOf = (m: Machine, user: string, extra: Record<string, string>): Record<string, string> => ({
   PATH: '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
   HOME: homeOf(m, user),
-  USER: user,
+  // У заданий cron своё имя лежит только в LOGNAME.
+  ...(!m.exported.includes('LOGNAME') && { USER: user }),
   SHELL: '/bin/bash',
   LANG: 'C.UTF-8',
   PWD: m.cwd,
@@ -110,18 +66,15 @@ const envOf = (m: Machine, user: string, extra: Record<string, string>): Record<
   ...extra,
 })
 
-const notFound = (name: string): Result => {
-  const pkg = FROM_PACKAGE[name]
-  return pkg ? { err: `Command '${name}' not found, but can be installed with:\nsudo apt install ${pkg}\n`, code: 127 } : { err: `${name}: command not found\n`, code: 127 }
-}
-
 /** Скрипт: файл с правом x или то, что отдали bash. */
 export function runScript(m: Machine, text: string, params: string[], user: string, depth: number, tty = true): Result {
   const name = params[0] ?? 'bash'
-  const shell: Shell = { user, params, who: name, strict: { e: false, u: false, pipefail: false }, tty, depth: depth + 1 }
+  const sh = /^#!\s*\/bin\/sh\b/.test(text)
+  const shell: Shell = { user, params, who: name, sh, strict: { ...RELAXED }, tty, depth: depth + 1 }
   if (depth > 8) return { err: `${name}: слишком глубоко: скрипт запускает сам себя\n`, code: 1 }
-  const vars = m.vars
-  const run: Run = { m, screen: '', code: 0 }
+  // Скрипт - отдельная программа: из переменных сеанса он видит только отданные через export.
+  const vars = Object.fromEntries(Object.entries(m.vars).filter(([key]) => m.exported.includes(key)))
+  const run: Run = { m: { ...m, vars }, screen: '', code: 0 }
   // Строка с «\» на конце продолжается на следующей.
   const lines = text.replaceAll('\\\n', ' ').split('\n')
   for (const [index, raw] of lines.entries()) {
@@ -135,12 +88,17 @@ export function runScript(m: Machine, text: string, params: string[], user: stri
     const flags = /^set\s+-(\S+)(?:\s+(\S+))?/.exec(line)
     if (flags) {
       const [, letters = '', option = ''] = flags
+      if (sh && option === 'pipefail') {
+        run.screen += `${name}: ${index + 1}: set: Illegal option -o pipefail\n`
+        run.code = 2
+        break
+      }
       if (letters.includes('e')) shell.strict.e = true
       if (letters.includes('u')) shell.strict.u = true
       if (option === 'pipefail') shell.strict.pipefail = true
       continue
     }
-    shell.who = `${name}: line ${index + 1}`
+    shell.who = `${name}: ${sh ? '' : 'line '}${index + 1}`
     const step = execute(run.m, line, shell)
     run.m = step.m
     run.screen += step.screen
@@ -148,40 +106,41 @@ export function runScript(m: Machine, text: string, params: string[], user: stri
     if (step.stopped || (shell.strict.e && step.code !== 0)) break
   }
   // Переменные скрипта живут только в нём.
-  return { out: run.screen, code: run.code, m: { ...run.m, vars, cwd: m.cwd, oldCwd: m.oldCwd } }
+  return { out: run.screen, code: run.code, m: { ...run.m, vars: m.vars, exported: m.exported, cwd: m.cwd, oldCwd: m.oldCwd } }
 }
 
-function runCommand(m: Machine, words: string[], shell: Shell, env: Record<string, string>, stdin: string | null, tty: boolean): Result {
+function runCommand(m: Machine, words: string[], shell: Shell, io: Io): Result {
   const [name = '', ...args] = words
   const { user } = shell
 
-  if (name === 'sudo') return runSudo(m, args, shell, env, stdin, tty)
+  if (name === 'sudo') return runSudo(m, args, shell, io)
 
   const base = BIN.test(name) ? name.replace(BIN, '') : name
   const command = COMMANDS[base]
   if (command && !(name.includes('/') && base === name)) {
-    if (command.pkg && !m.packages[command.pkg]) return name.includes('/') ? { err: `${shell.who}: ${name}: ${FS_TEXT.ENOENT}\n`, code: 127 } : notFound(name)
-    return command.run({ m, name: base, args, user, env: envOf(m, user, env), stdin, tty })
+    if (command.pkg && !m.packages[command.pkg]) return name.includes('/') ? cannotRun(shell, name, 'ENOENT') : notFound(name, shell, command.pkg)
+    return command.run({ ...io, m, name: base, args, user, env: envOf(m, user, io.env) })
   }
 
   const path = name.includes('/') ? name : ['/usr/local/bin', '/usr/local/sbin'].map((dir) => `${dir}/${name}`).find((at) => exists(m, at))
-  if (!path) return notFound(name)
+  if (!path) return notFound(name, shell)
   const found = find(m, path, user)
-  if (isError(found)) return { err: `${shell.who}: ${name}: ${FS_TEXT[found]}\n`, code: found === 'EACCES' ? 126 : 127 }
-  if (found.node.kind === 'dir') return { err: `${shell.who}: ${name}: ${FS_TEXT.EISDIR}\n`, code: 126 }
-  if (!allowed(m, user, found.node, 'x')) return { err: `${shell.who}: ${name}: ${FS_TEXT.EACCES}\n`, code: 126 }
+  if (isError(found)) return cannotRun(shell, name, found)
+  if (found.node.kind === 'dir') return cannotRun(shell, name, 'EISDIR')
+  if (!allowed(m, user, found.node, 'x')) return cannotRun(shell, name, 'EACCES')
   const text = textOf(m, found.path)
   const [first = ''] = text.split('\n')
   // Файл из Windows: в первой строке после bash стоит невидимый знак возврата каретки.
-  if (first.startsWith('#!') && first.endsWith('\r')) return { err: `${shell.who}: ${name}: cannot execute: required file not found\n`, code: 127 }
+  if (first.startsWith('#!') && first.endsWith('\r')) return shell.sh ? cannotRun(shell, name, 'ENOENT') : { err: `${shell.who}: ${name}: cannot execute: required file not found\n`, code: 127 }
   if (first.startsWith('#!') && !/\b(bash|sh)\b/.test(first)) {
     const interpreter = first.slice(2).trim().split(/[\s/]+/).at(-1) ?? ''
-    return runCommand(m, [interpreter, found.path, ...args], shell, env, stdin, tty)
+    return runCommand(m, [interpreter, found.path, ...args], shell, io)
   }
-  return runScript({ ...m, vars: { ...m.vars, ...env } }, text, [name, ...args], user, shell.depth, tty)
+  const result = runScript({ ...m, vars: { ...m.vars, ...io.env }, exported: [...m.exported, ...Object.keys(io.env)] }, text, [name, ...args], user, shell.depth, io.tty)
+  return result.m ? { ...result, m: { ...result.m, vars: m.vars, exported: m.exported } } : result
 }
 
-function runSudo(m: Machine, args: string[], shell: Shell, env: Record<string, string>, stdin: string | null, tty: boolean): Result {
+function runSudo(m: Machine, args: string[], shell: Shell, io: Io): Result {
   let user = 'root'
   let words = args
   while (words[0]?.startsWith('-')) {
@@ -194,28 +153,64 @@ function runSudo(m: Machine, args: string[], shell: Shell, env: Record<string, s
   if (shell.user !== 'root' && !m.users[shell.user]?.sudo) return { err: `${shell.user} is not in the sudoers file.\n`, code: 1 }
   if (!m.users[user]) return { err: `sudo: unknown user ${user}\nsudo: error initializing audit plugin sudoers_audit\n`, code: 1 }
   if (words.length === 0) return { err: 'usage: sudo -h | -K | -k | -V\nusage: sudo [-u user] [command [arg ...]]\n', code: 1 }
-  const extra: Record<string, string> = { ...env }
+  const env: Record<string, string> = { ...io.env }
   while (/^[A-Za-z_]\w*=/.test(words[0] ?? '')) {
     const [name = '', ...value] = words[0]!.split('=')
-    extra[name] = value.join('=')
+    env[name] = value.join('=')
     words = words.slice(1)
   }
-  if (words[0] === 'su' || words[0] === 'bash' && words.length === 1) return { m: { ...m, user: 'root', vars: { ...m.vars, SUDO_USER: m.user } } }
+  if (words[0] === 'su' || (words[0] === 'bash' && words.length === 1)) return { m: { ...m, user: 'root', vars: { ...m.vars, SUDO_USER: m.user } } }
   if (COMMANDS[words[0]!]?.builtin) return { err: `sudo: ${words[0]}: command not found\n`, code: 1 }
-  const result = runCommand(m, words, { ...shell, user, who: 'sudo' }, extra, stdin, tty)
+  const result = runCommand(m, words, { ...shell, user, who: 'sudo', sh: false }, { ...io, env })
   return result.code === 127 && !result.m ? { err: `sudo: ${words[0]}: command not found\n`, code: 1 } : result
 }
 
+/** Сколько программ сейчас запустили друг друга: скрипт может через nohup позвать сам себя. */
+let nested = 0
+
+/** Запустить другую программу изнутри команды: xargs, nohup. Окружение и ввод у неё те же, если не сказано иначе. */
+export function callProgram(ctx: Ctx, words: string[], io: Partial<Io> = {}): Result {
+  if (nested > 8) return { err: `тренажёр: ${words[0]} запускает сам себя, дальше не идём\n`, code: 1 }
+  nested++
+  try {
+    return runCommand(ctx.m, words, { user: ctx.user, params: [], who: ctx.name, strict: RELAXED, tty: false, depth: 1 }, { env: ctx.env, stdin: ctx.stdin, tty: ctx.tty, background: ctx.background, ...io })
+  } finally {
+    nested--
+  }
+}
+
+/** Строка от чужого имени и в чужом окружении: так её запускают cron и systemd. Сеанс ученика при этом не меняется. */
+export function runApart(m: Machine, line: string, { user, env, stdin = null, cwd = homeOf(m, user) }: { user: string; env: Record<string, string>; stdin?: string | null; cwd?: string }): { m: Machine; out: string; code: number } {
+  const sh = !env.SHELL?.endsWith('bash')
+  const own: Machine = { ...m, user, cwd, vars: env, exported: Object.keys(env), last: 0 }
+  const run = execute(own, line, { user, params: ['sh'], who: sh ? '/bin/sh: 1' : '/bin/bash: line 1', sh, strict: RELAXED, tty: false, depth: 1 }, stdin)
+  const { oldCwd, vars, exported, last, history } = m
+  return { m: { ...run.m, user: m.user, cwd: m.cwd, oldCwd, vars, exported, last, history }, out: plain(run.screen), code: run.code }
+}
+
+/** Фоновые задачи терминала по порядку: %1, %2. */
+export const jobsOf = (m: Machine) => m.procs.filter((proc) => proc.ppid === SHELL_PID)
+
+/** Что bash говорит о фоновой задаче: номер и процесс сразу, а если она уже закончилась, то и чем. */
+function announce(before: Machine, step: Run, text: string): Run {
+  const number = jobsOf(before).length + 1
+  const proc = jobsOf(step.m).find((item) => item.pid >= before.nextPid)
+  if (proc) return { ...step, screen: `[${number}] ${proc.pid}\n${step.screen}`, code: 0 }
+  const end = step.code === 0 ? 'Done' : `Exit ${step.code}`
+  return { ...step, m: { ...step.m, nextPid: step.m.nextPid + 1 }, screen: `[${number}] ${before.nextPid}\n${step.screen}[${number}]+  ${end.padEnd(24)}${text}\n`, code: 0 }
+}
+
 /** Одна строка: конвейеры через «&&», «||» и «;». */
-function execute(start: Machine, line: string, shell: Shell): Run {
+function execute(start: Machine, line: string, shell: Shell, input: string | null = null): Run {
   const run: Run = { m: start, screen: '', code: start.last }
   const { tokens, error } = tokenize(line)
-  if (error) return { ...run, screen: `-bash: unexpected EOF while looking for matching \`${error === '(' ? ')' : error}'\n`, code: 2 }
+  if (error) return { ...run, screen: unclosed(shell, error), code: 2 }
   const lines = parse(tokens)
-  if (typeof lines === 'string') return { ...run, screen: lines, code: 2 }
-  for (const { stages, when } of lines) {
+  if ('bad' in lines) return { ...run, screen: syntaxError(shell, lines.bad), code: 2 }
+  for (const { stages, when, background, text } of lines) {
     if ((when === '&&' && run.code !== 0) || (when === '||' && run.code === 0)) continue
-    const step = pipeline(run.m, stages, shell)
+    const result = pipeline(run.m, stages, shell, input, background)
+    const step = background && shell.who === LIVE && shell.tty ? announce(run.m, result, text) : result
     run.m = { ...step.m, last: step.code }
     run.screen = step.clear ? '' : run.screen + step.screen
     run.code = step.code
@@ -227,9 +222,9 @@ function execute(start: Machine, line: string, shell: Shell): Run {
   return run
 }
 
-function pipeline(start: Machine, stages: Stage[], shell: Shell): Run {
+function pipeline(start: Machine, stages: Stage[], shell: Shell, stdin: string | null, background: boolean): Run {
   const run: Run = { m: start, screen: '', code: 0 }
-  let input: string | null = null
+  let input = stdin
   let failed = 0
   for (const [index, stage] of stages.entries()) {
     const last = index === stages.length - 1
@@ -263,7 +258,7 @@ function pipeline(start: Machine, stages: Stage[], shell: Shell): Run {
     const source = targets.find(({ op }) => op === '<')
     if (source) {
       const file = readFile(run.m, source.path, shell.user)
-      if (isError(file)) return { ...run, screen: `${run.screen}${shell.who}: ${source.path}: ${FS_TEXT[file]}\n`, code: 1 }
+      if (isError(file)) return { ...run, screen: run.screen + cannotOpen(shell, source.path, file, true), code: 1 }
       input = file.text
     }
     const outTo = targets.find(({ op }) => op === '>' || op === '>>' || op === '&>')
@@ -273,18 +268,19 @@ function pipeline(start: Machine, stages: Stage[], shell: Shell): Run {
     for (const { op, path } of targets) {
       if (op === '<' || op === '2>&1' || path === '/dev/null') continue
       const opened = writeFile(run.m, path, '', shell.user, op === '>>' || op === '2>>')
-      if (isError(opened)) blocked = `${shell.who}: ${path}: ${FS_TEXT[opened]}\n`
+      if (isError(opened)) blocked ??= cannotOpen(shell, path, opened, false)
       else run.m = opened
     }
     if (blocked) return { ...run, screen: run.screen + blocked, code: 1 }
 
-    const result: Result = words.length === 0 ? {} : runCommand(run.m, words, shell, env, input, shell.tty && last && !outTo)
+    const io: Io = { env, stdin: input, tty: shell.tty && last && !outTo, errTty: shell.tty && !errTo && !(joined && (outTo || !last)), ...(background && { background: true as const }) }
+    const result: Result = words.length === 0 ? {} : runCommand(run.m, words, shell, io)
     run.m = result.m ?? run.m
     run.clear ??= result.clear
     run.edit = result.edit ?? run.edit
     let out = result.out ?? ''
     let err = result.err ?? ''
-    const code = result.code ?? 0
+    let code = result.code ?? 0
     if (joined && (outTo || !last)) {
       out = err + out
       err = ''
@@ -292,8 +288,13 @@ function pipeline(start: Machine, stages: Stage[], shell: Shell): Run {
     const send = (text: string, to: { op: Op['text']; path: string }) => {
       if (to.path === '/dev/null' || !text) return
       const written = writeFile(run.m, to.path, plain(text), shell.user, true)
-      if (isError(written)) run.screen += `${words[0]}: write error: ${FS_TEXT[written]}\n`
-      else run.m = written
+      if (!isError(written)) run.m = written
+      else {
+        // Имя самой программы: без sudo и его ключей.
+        const name = words.find((word, at) => word !== 'sudo' && !word.startsWith('-') && words[at - 1] !== '-u') ?? 'sudo'
+        run.screen += noSpace(name, shell, COMMANDS[name])
+        code = 1
+      }
     }
     if (errTo) send(err, errTo)
     else run.screen += err
@@ -313,37 +314,18 @@ const THINK = 4_000
 export function runLine(m: Machine, line: string): RunResult<Machine> {
   // !! - прошлая команда: чаще всего её повторяют с sudo.
   const typed = line.includes('!!') ? line.replaceAll('!!', m.history.at(-1) ?? '') : line
-  const start: Machine = { ...m, now: m.now + THINK, history: [...m.history, typed].slice(-200) }
-  const run = execute(start, typed, { user: m.user, params: ['-bash'], who: '-bash', strict: { e: false, u: false, pipefail: false }, tty: true, depth: 0 })
+  const now = m.now + THINK
+  const start: Machine = { ...m, now, procs: m.procs.filter((proc) => !proc.until || proc.until > now), history: [...m.history, typed].slice(-200) }
+  const run = execute(start, typed, { user: m.user, params: [LIVE], who: LIVE, strict: { ...RELAXED }, tty: true, depth: 0 })
   return { state: { ...run.m, last: run.code }, out: (typed === line ? '' : `${typed}\n`) + run.screen, code: run.code, clear: run.clear, edit: run.edit }
-}
-
-/** Продолжения последнего слова для клавиши Tab. */
-export function completeLine(m: Machine, line: string): string[] {
-  const segment = line.split(/\||&&|;/).at(-1)!.trimStart()
-  const words = segment.split(/\s+/)
-  const last = words.at(-1) ?? ''
-  const before = words.slice(0, -1).filter((word) => word !== 'sudo')
-  if (before.length === 0) {
-    const names = Object.entries(COMMANDS).filter(([, command]) => !command.pkg || m.packages[command.pkg]).map(([name]) => name)
-    return last.includes('/') ? completePath(m, last, m.user) : [...names, 'sudo'].filter((name) => name.startsWith(last)).sort()
-  }
-  const command = COMMANDS[before[0]!]
-  const known = [...(before.length === 1 ? Object.keys(command?.manual.sub ?? {}) : []), ...(command?.complete?.(m, before.slice(1)) ?? [])]
-  const fitting = [...new Set(known)].filter((word) => word.startsWith(last)).sort()
-  return fitting.length > 0 && last !== '' ? fitting : known.length > 0 && last === '' ? fitting : completePath(m, last, m.user)
-}
-
-/** deploy@shop-1:~$ */
-export function promptOf(m: Machine): string {
-  const home = homeOf(m)
-  const where = m.cwd === home ? '~' : m.cwd.startsWith(`${home}/`) ? `~${m.cwd.slice(home.length)}` : m.cwd
-  return `${m.user}@${m.host}:${where}${m.user === 'root' ? '#' : '$'}`
 }
 
 /** Записать файл из редактора: от имени того, кто открыл. */
 export function saveText(m: Machine, path: string, text: string, user = m.user): RunResult<Machine> {
-  const next = writeFile({ ...m, now: m.now + THINK * 5 }, path, text, user)
+  const later: Machine = { ...m, now: m.now + THINK * 5 }
+  const owner = crontabOwner(path)
+  if (owner && (user === owner || user === 'root')) return saveCrontab(later, owner, path, text)
+  const next = writeFile(later, path, text, user)
   return isError(next) ? { state: m, out: `[ Error writing ${path}: ${FS_TEXT[next]} ]`, code: 1 } : { state: next, out: '', code: 0 }
 }
 

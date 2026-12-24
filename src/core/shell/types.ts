@@ -69,6 +69,10 @@ export interface Proc {
   container?: string
   /** Файлы, которые держит открытыми; удалённый, но открытый файл место не отдаёт. */
   open?: { path: string; size: number; deleted: boolean }[]
+  /** Настройки программы, запущенной руками; у службы они лежат в Unit.running. */
+  running?: Record<string, string>
+  /** Когда закончится сам, мс: sleep в фоне. */
+  until?: number
 }
 
 /** Служба systemd. */
@@ -136,8 +140,8 @@ export interface Machine {
   crontabs: Record<string, string>
   /** Имена, которые сервер умеет превратить в адрес. */
   dns: Record<string, string>
-  /** Сетевой экран ufw: включён ли и какие порты открыты снаружи. */
-  firewall: { on: boolean; allow: number[] }
+  /** Сетевой экран ufw: включён ли, какие порты открыты снаружи и для каких записан явный отказ. */
+  firewall: { on: boolean; allow: number[]; deny?: number[] }
   /** Заказы магазина в базе: по ним видно, пишется ли она и целы ли данные. */
   orders: number
   docker: DockerState | null
@@ -165,6 +169,10 @@ export interface Ctx {
   stdin: string | null
   /** Ответ идёт прямо на экран: можно раскрашивать и ставить в колонки. */
   tty: boolean
+  /** Поток ошибок тоже идёт на экран, а не в файл. */
+  errTty?: boolean
+  /** Строка кончилась знаком «&»: программа не держит терминал. */
+  background?: true
 }
 
 export interface Result {
@@ -185,6 +193,8 @@ export interface Command {
   manual: Manual
   /** Пакет, без которого команды нет: docker.io, nginx, jq. */
   pkg?: string
+  /** Как программа жалуется, когда некуда писать ответ; обычные утилиты говорят «write error». */
+  full?: string
   /** Встроена в оболочку: which её не находит, sudo не запускает. */
   builtin?: true
   /** Чем продолжить последнее слово по Tab, если это не файл: имена служб, контейнеров, подкоманды. words - уже набранные слова после имени. */

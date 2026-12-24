@@ -135,8 +135,8 @@ export function readSites(m: Machine): Site[] | string {
 
 export const sitesOf = (running: Record<string, string> | undefined): Site[] => JSON.parse(running?.sites ?? '[]') as Site[]
 
-/** Порт занят чужим процессом. */
-export const portOwner = (m: Machine, port: number, unit?: string) => m.procs.find((proc) => proc.unit !== unit && proc.ports.some((item) => item.port === port && item.proto === 'tcp'))
+/** Кто занял порт. unit - служба, которая спрашивает: свои процессы ей не мешают. У запущенного руками службы нет. */
+export const portOwner = (m: Machine, port: number, unit?: string) => m.procs.find((proc) => (unit === undefined || proc.unit !== unit) && proc.ports.some((item) => item.port === port && item.proto === 'tcp'))
 
 export const nginx: Program = {
   match: (command) => /(^|\/)nginx\b/.test(command),
