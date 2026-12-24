@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
+import { ArrowLeft } from 'lucide-react'
 import { cx } from '@/shared/cx'
-import { LESSONS } from '@/shared/lessons'
+import { LESSONS, lessonHref, lessonInfo } from '@/shared/lessons'
 import { QUESTS, questKey } from '@/shared/quests'
 import { useApp } from '@/store'
 import { MODULES, type ModuleId } from './modules'
@@ -21,6 +22,21 @@ function Score() {
         Квесты {version}: {quests} из {QUESTS.length}
       </span>
     </p>
+  )
+}
+
+/** Ушёл из урока в тренажёр или на стенд: дорога обратно всегда на виду. */
+function BackToLesson() {
+  const from = useApp((state) => state.returnTo)
+  if (!from) return <Score />
+  const { title } = lessonInfo(from)
+  return (
+    <a href={lessonHref(from)} title={`Вернуться к уроку «${title}»`} className="flex h-9 min-w-0 shrink items-center gap-2 rounded-sm border border-white/35 px-3 text-[15px] font-medium text-white transition-colors duration-150 hover:bg-white/10">
+      <ArrowLeft aria-hidden className="size-4 shrink-0" />
+      <span className="truncate">
+        К уроку<span className="max-[700px]:hidden"> «{title}»</span>
+      </span>
+    </a>
   )
 }
 
@@ -56,7 +72,7 @@ export function Header({ current }: { current: ModuleId }) {
           )
         })}
       </nav>
-      <Score />
+      {current === 'path' ? <Score /> : <BackToLesson />}
       <ResetProgress />
     </header>
   )

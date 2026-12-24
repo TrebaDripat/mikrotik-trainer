@@ -4,7 +4,7 @@ export const CHANNEL = 50
 export const CALL = 0.1
 /** Ожидание в пустом канале, мс. */
 export const CALM = 20
-/** Ожидание, когда очередь к каналу забита до отказа. */
+/** Ожидание, когда хвост перед каналом вырос до отказа. */
 const STUCK = 320
 /** Дольше собеседники начинают перебивать друг друга. */
 export const BEARABLE = 150
@@ -14,7 +14,7 @@ export type Mode = 'free' | 'limited'
 export interface Load {
   /** Сколько достаётся тому, кто качает. */
   download: number
-  /** Канал занят целиком, лишнее стоит в общей очереди. */
+  /** Канал занят целиком, лишнее стоит в общем хвосте. */
   full: boolean
   /** К какой задержке звонка всё придёт, мс. */
   delay: number
@@ -28,7 +28,7 @@ export function loadOf(mode: Mode, limit: number): Load {
   return { download: full ? room : wants, full, delay: full ? STUCK : CALM }
 }
 
-/** Очередь растёт и рассасывается не мгновенно: каждый шаг проходит четверть пути. */
+/** Хвост растёт и рассасывается не мгновенно: каждый шаг проходит четверть пути. */
 export function nextDelay(now: number, goal: number): number {
   const next = now + (goal - now) / 4
   return Math.abs(goal - next) < 2 ? goal : next

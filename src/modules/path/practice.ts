@@ -1,13 +1,15 @@
 import { goToModule } from '@/app/navigation'
 import { patchCheatsheet } from '@/modules/cheatsheet/store'
+import type { LessonId } from '@/shared/lessons'
 import { questInfo, questKey } from '@/shared/quests'
 import { ticketInfo } from '@/shared/tickets'
 import { useApp, type AppState } from '@/store'
 import type { Practice, WinboxPlace } from './types'
 
 /** Перейти от урока к делу: открыть сценарий, стенд, квест, заявку или шпаргалку сразу на нужном месте. */
-export function openPractice(item: Practice) {
+export function openPractice(item: Practice, from: LessonId | null = null) {
   const app = useApp.getState()
+  useApp.setState({ returnTo: from })
   if (item.to === 'scenario') {
     app.setPackets({ scenarioId: item.id, step: 0 })
     goToModule('packets')
@@ -44,7 +46,8 @@ export function isPracticeDone(item: Practice, state: Pick<AppState, 'completed'
 }
 
 /** Открыть окно WinBox, о котором говорит урок. */
-export function openPlace({ windowId, tabId, version }: NonNullable<WinboxPlace['open']>) {
+export function openPlace({ windowId, tabId, version }: NonNullable<WinboxPlace['open']>, from: LessonId) {
+  useApp.setState({ returnTo: from })
   useApp.getState().requestWindow(windowId, tabId, version)
   goToModule('winbox')
 }

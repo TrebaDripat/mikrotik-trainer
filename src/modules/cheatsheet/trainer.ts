@@ -14,6 +14,8 @@ export const TRAINER_WINDOWS = {
   routes: [],
   wireless: ['wifi-interfaces', 'security-profiles'],
   wifi: ['wifi', 'configuration', 'channel', 'security', 'datapath'],
+  ping: [],
+  log: [],
 } as const satisfies Record<string, readonly string[]>
 
 type Windows = typeof TRAINER_WINDOWS

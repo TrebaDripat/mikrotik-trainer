@@ -170,10 +170,8 @@ function guestIsolation(world: World): ProbeResult {
   const noGuest = getAddress(world, 'guest')
   if (noGuest.trouble) return report(id, noGuest, '')
   const homes = (['laptop', 'camera'] as const).filter((home) => addressTrouble(world, home) === null)
-  if (homes.length === 0) {
-    const nobody = { node: 'router', note: 'Домашние устройства без адресов.', summary: 'Проверить не на ком: ни у ноутбука, ни у камеры нет адреса.', fix: addressTrouble(world, 'laptop')?.fix ?? null } as const
-    return report(id, { hops: [step('guest', 'Гость ищет домашние устройства.')], trouble: nobody }, '')
-  }
+  // Дома никого нет на связи: достать гость никого не может, и ругать за это изоляцию нельзя.
+  if (homes.length === 0) return report(id, { hops: [step('guest', 'Гость ищет домашние устройства и никого не находит.')], trouble: null }, 'Проверить изоляцию сейчас не на ком: у ноутбука и камеры нет адресов.')
 
   let stopped: FilterRule | null = null
   for (const home of homes) {

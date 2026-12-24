@@ -15,7 +15,7 @@ export interface Route {
 
 export const ROUTES: readonly Route[] = [
   { id: 'isp', dst: '0.0.0.0/0', gateway: PLAN.ispGateway, distance: 1, note: 'основной провайдер' },
-  { id: 'spare', dst: '0.0.0.0/0', gateway: '198.51.100.1', distance: 2, note: 'запасной провайдер' },
+  { id: 'spare', dst: '0.0.0.0/0', gateway: '198.51.100.129', distance: 2, note: 'запасной провайдер, линия /30' },
   { id: 'branches', dst: '192.168.0.0/16', gateway: '10.0.0.6', distance: 1, note: 'все остальные филиалы' },
   { id: 'branch', dst: '192.168.99.0/24', gateway: '10.0.0.2', distance: 1, note: 'второй офис' },
   { id: 'lan', dst: PLAN.lanNetwork, gateway: PLAN.bridgeName, distance: 0, note: 'офис, сеть рядом', connected: true },

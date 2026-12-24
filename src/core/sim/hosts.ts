@@ -56,6 +56,17 @@ function radioTrouble(world: World, id: HostId): Trouble {
   return stop(`${name} включён, но у сети нет имени: поле SSID пустое.`, `${path}, ${name}: впиши SSID.`)
 }
 
+/**
+ * Адрес роутеру вписали без маски, и сеть сжалась до одного адреса: самая частая ошибка новичка.
+ * Запросы устройства роутер ещё принимает, а ответы отдаёт не туда: своим он его не считает.
+ */
+export function isCutOff(world: World, id: HostId): boolean {
+  const { address, problem, serviceIfaceId } = world.runtime.hosts[id]
+  const own = liveAddresses(world).find((item) => item.ifaceId === serviceIfaceId)
+  if (problem !== null || address === null || !own) return false
+  return ipOf(own.address) !== address && !inCidr(address, own.address) && inCidr(address, `${ipOf(own.address)}/24`)
+}
+
 /** Адрес выдан, но не из той сети или совпал с адресом роутера. */
 function misplaced(world: World, id: HostId): Trouble | null {
   const host = world.runtime.hosts[id]
@@ -64,8 +75,7 @@ function misplaced(world: World, id: HostId): Trouble | null {
   const taken = ipOf(own.address) === host.address
   if (!taken && inCidr(host.address, own.address)) return null
   const net = networkOf(own.address)
-  // Самая частая ошибка новичка: адрес роутера вписали без маски, и сеть сжалась до одного адреса.
-  if (!taken && inCidr(host.address, `${ipOf(own.address)}/24`)) {
+  if (isCutOff(world, id)) {
     const service = ifaceName(world.config, own.ifaceId)
     return {
       node: 'router',

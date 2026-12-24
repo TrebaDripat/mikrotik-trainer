@@ -23,7 +23,8 @@ function seenOn(ifaceId: string, flow: Flow, ctx: Ctx): { src: string; dst: stri
   const inside = `${flow.src}:${flow.srcPort}`
   const outside = `${flow.dst}:${flow.dstPort}`
   if (ifaceId === WAN) {
-    if (flow.sentFrom === null) return null
+    // Шлюз не отозвался: пакет так и остался ждать его MAC, в кабель ничего не ушло.
+    if (flow.sentFrom === null || flow.state === 'astray') return null
     // Снаружи виден только адрес, с которым пакет вышел: после NAT это адрес роутера.
     return { src: outside, dst: `${flow.sentFrom}:${flow.inbound ? PLAN.forwardOuterPort : flow.srcPort}`, vlan: '', tx: flow.up, rx: flow.down }
   }

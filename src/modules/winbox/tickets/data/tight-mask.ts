@@ -12,8 +12,8 @@ export const ticket: TicketDef = {
     'У гостей интернет есть.',
     'По IP-адресу WinBox в роутер не пускает, вошли по MAC-адресу через вкладку `Neighbors`.',
   ],
-  solved: ['laptop-address', 'laptop-internet', 'camera-address', 'phone-internet', 'outside-camera', 'guest-isolation'],
-  keep: ['router-internet', 'guest-internet'],
+  solved: ['laptop-address', 'laptop-internet', 'camera-address', 'phone-internet', 'outside-camera'],
+  keep: ['router-internet', 'guest-internet', 'guest-isolation'],
   careless: leftOpen,
   hints: () => [
     'Компьютер считает роутер соседом. А считает ли роутер соседом компьютер? Это решает маска, и у каждого она своя.',
@@ -25,7 +25,7 @@ export const ticket: TicketDef = {
     path: [
       'Не работает у всех в офисе, у гостей работает: провайдер ни при чём.',
       '`Tools > Ping` с роутера на 192.168.88.254: `timeout`, хотя ноутбук включён.',
-      '`IP > ARP`: на `bridge-lan` нет ни одного соседа.',
+      '`Tools > Torch` на `bridge-lan`: от компьютеров запросы идут, в `Rx Rate` что-то есть, а в `Tx Rate` у них 0 bps. Роутер их слышит, а ответы уходят не к ним.',
       '`IP > Addresses`: у гостей /24, у офиса /32.',
     ],
     prevent: 'Вписал адрес — сразу посмотри на колонку `Network`. У нормальной офисной сети там 192.168.88.0. Если `Network` повторяет сам адрес, маску забыли.',

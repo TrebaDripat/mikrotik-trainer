@@ -15,6 +15,8 @@ export function TermWord({ id, children }: { id: string; children?: ReactNode })
   const cardId = useId()
   const [open, setOpen] = useState(false)
   const [place, setPlace] = useState<{ left: number; top: number } | null>(null)
+  /** Открыли клавишей: фокус переходит в карточку, чтобы до ссылки в ней дошёл Tab. */
+  const byKey = useRef(false)
 
   // Место карточки: под словом, а если внизу тесно - над ним. Меряем до показа, чтобы она не прыгала.
   useLayoutEffect(() => {
@@ -28,6 +30,11 @@ export function TermWord({ id, children }: { id: string; children?: ReactNode })
       top: below + height > window.innerHeight - EDGE && box.top - height - 6 > EDGE ? box.top - height - 6 : below,
     })
   }, [open])
+
+  useEffect(() => {
+    if (place && byKey.current) card.current?.focus({ preventScroll: true })
+    byKey.current = false
+  }, [place])
 
   useEffect(() => {
     if (!open) return
@@ -63,7 +70,8 @@ export function TermWord({ id, children }: { id: string; children?: ReactNode })
         type="button"
         aria-expanded={open}
         aria-controls={open ? cardId : undefined}
-        onClick={() => {
+        onClick={(event) => {
+          byKey.current = event.detail === 0
           setPlace(null)
           setOpen(!open)
         }}
@@ -77,6 +85,7 @@ export function TermWord({ id, children }: { id: string; children?: ReactNode })
             ref={card}
             id={cardId}
             role="note"
+            tabIndex={-1}
             className="fixed z-50 rounded-xl border border-line bg-paper p-4 text-[15px] leading-relaxed text-ink shadow-panel"
             style={{ width: `min(${WIDTH}px, calc(100vw - ${EDGE * 2}px))`, ...(place ?? { left: 0, top: 0, visibility: 'hidden' }) }}
           >

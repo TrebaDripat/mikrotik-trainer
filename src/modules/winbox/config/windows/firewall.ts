@@ -29,7 +29,7 @@ const filterIcon = (action: FilterRule['action']): WbIcon => (action === 'accept
 
 /**
  * Буквы слева: S - ответ видели, A - разговор налажен, C - соединение подтверждено, s и d - кому подменили адрес.
- * Запрос, который Firewall выбросил, в таблицу не попадает.
+ * Запрос, который Firewall выбросил или которому не нашлось маршрута, в таблицу не попадает. Ушедший на мёртвый шлюз попадает, но без S.
  */
 function connectionRows(ctx: Ctx): Row[] {
   const { laptop } = ctx.runtime.hosts
@@ -44,9 +44,9 @@ function connectionRows(ctx: Ctx): Row[] {
     ...flows.map((flow): Row => {
       const inside = `${flow.src}:${flow.srcPort}`
       const outside = `${flow.dst}:${flow.dstPort}`
-      const letters = { works: 'SAC', 'answer-lost': 'SC', 'no-answer': 'C', stuck: '' }[flow.state]
+      const letters = { works: 'SAC', 'answer-lost': 'SC', 'no-answer': 'C', astray: 'C', stuck: '' }[flow.state]
       const swapped = flow.inbound ? 'd' : flow.sentFrom !== null && flow.sentFrom !== flow.src ? 's' : ''
-      const tcp = { works: 'established', 'answer-lost': 'syn-recv', 'no-answer': 'syn-sent', stuck: '' }[flow.state]
+      const tcp = { works: 'established', 'answer-lost': 'syn-recv', 'no-answer': 'syn-sent', astray: 'syn-sent', stuck: '' }[flow.state]
       const [orig, repl] = flow.inbound ? [flow.down, flow.up] : [flow.up, flow.down]
       return {
         id: flow.id,

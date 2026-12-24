@@ -19,6 +19,12 @@ describe('журнал роутера', () => {
     expect(lines([stateAfter('vlan', 'v7')], 'v7')).toContain(`dhcp1 assigned 192.168.88.254 for ${HOSTS.laptop.mac} LAPTOP`)
   })
 
+  it('из выключенного порта админ не входит', () => {
+    const log = lines([updateItem(stateAfter('vlan', 'v6'), 'ifaces', 'ether2', { disabled: true })])
+    expect(log.at(-1)).toMatch(/^user admin logged in from 192\.168\.88\.\d+ via winbox$/)
+    expect(log.join()).not.toContain(HOSTS.laptop.mac)
+  })
+
   it('записывает правки и то, что случилось после них', () => {
     const first = stateAfter('vlan', 'v6')
     const second = moveBefore(first, 'filter', 'filter:5', 'filter:1')

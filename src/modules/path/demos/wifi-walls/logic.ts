@@ -22,10 +22,13 @@ export interface Wall {
   material: Material
 }
 
+/** Здесь сходятся все три стены. */
+const JOINT: Point = { x: 6, y: 3.5 }
+
 export const WALLS: readonly Wall[] = [
-  { a: { x: 6, y: 0 }, b: { x: 6, y: 3.5 }, material: 'drywall' },
-  { a: { x: 6, y: 3.5 }, b: { x: 6, y: 7 }, material: 'concrete' },
-  { a: { x: 6, y: 3.5 }, b: { x: 12, y: 3.5 }, material: 'brick' },
+  { a: { x: 6, y: 0 }, b: JOINT, material: 'drywall' },
+  { a: JOINT, b: { x: 6, y: 7 }, material: 'concrete' },
+  { a: JOINT, b: { x: 12, y: 3.5 }, material: 'brick' },
 ]
 
 /** Где в комнате сидит человек с телефоном: уровень меряем там, а не под точкой. */
@@ -36,7 +39,9 @@ export const ROOMS = [
 ] as const
 
 const side = (a: Point, b: Point, c: Point) => (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x)
-const crosses = (a: Point, b: Point, wall: Wall) => side(a, b, wall.a) * side(a, b, wall.b) < 0 && side(wall.a, wall.b, a) * side(wall.a, wall.b, b) < 0
+/** Ноль считаем одной и той же стороной: луч точно через стык не проскочит между стенами. */
+const apart = (a: Point, b: Point, c: Point, d: Point) => side(a, b, c) >= 0 !== side(a, b, d) >= 0
+const crosses = (a: Point, b: Point, wall: Wall) => apart(a, b, wall.a, wall.b) && apart(wall.a, wall.b, a, b)
 
 export const wallsBetween = (from: Point, to: Point): Material[] => WALLS.filter((wall) => crosses(from, to, wall)).map((wall) => wall.material)
 
@@ -63,4 +68,12 @@ export const GRADE: Record<Grade, string> = {
   bad: 'мучение: то есть, то нет',
 }
 
-export const clamp = ({ x, y }: Point): Point => ({ x: Math.min(SIZE.w - 0.4, Math.max(0.4, x)), y: Math.min(SIZE.h - 0.4, Math.max(0.4, y)) })
+/** Точка внутри стены «не видела» бы её, поэтому сдвигаем на 20 см в ближнюю комнату. */
+const beside = (value: number, line: number) => (Math.abs(value - line) >= 0.2 ? value : value < line ? line - 0.2 : line + 0.2)
+
+/** Держит точку в пределах офиса и не даёт встать на стену. */
+export function clamp(point: Point): Point {
+  const x = beside(Math.min(SIZE.w - 0.4, Math.max(0.4, point.x)), JOINT.x)
+  const y = Math.min(SIZE.h - 0.4, Math.max(0.4, point.y))
+  return { x, y: x > JOINT.x ? beside(y, JOINT.y) : y }
+}

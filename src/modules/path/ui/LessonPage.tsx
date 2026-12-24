@@ -1,7 +1,8 @@
-import { use, type ReactNode } from 'react'
+import { use, useLayoutEffect, type ReactNode } from 'react'
 import { AppWindow, ArrowLeft, ArrowRight, Check, CircleCheck, MessageSquareQuote, OctagonAlert, Pin } from 'lucide-react'
 import { cx } from '@/shared/cx'
 import { LESSONS, lessonHref, lessonInfo, type LessonId } from '@/shared/lessons'
+import { readSession, writeSession } from '@/shared/session'
 import { Button, MenuPath, Rich } from '@/shared/ui'
 import { useApp } from '@/store'
 import { loadLesson } from '../lessons'
@@ -20,7 +21,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-function Places({ places }: { places: WinboxPlace[] }) {
+function Places({ places, from }: { places: WinboxPlace[]; from: LessonId }) {
   return (
     <ul className="divide-y divide-line rounded-xl border border-line bg-paper">
       {places.map((place) => (
@@ -43,7 +44,7 @@ function Places({ places }: { places: WinboxPlace[] }) {
             )}
           </div>
           {place.open && (
-            <Button onClick={() => openPlace(place.open!)}>
+            <Button onClick={() => openPlace(place.open!, from)}>
               <AppWindow aria-hidden className="size-4.5" />
               Открыть окно
             </Button>
@@ -77,7 +78,7 @@ function Mistakes({ mistakes }: { mistakes: Mistake[] }) {
   )
 }
 
-function PracticeList({ items }: { items: Practice[] }) {
+function PracticeList({ items, from }: { items: Practice[]; from: LessonId }) {
   const state = useApp()
   return (
     <ul className="divide-y divide-line rounded-xl border border-line bg-paper">
@@ -97,7 +98,7 @@ function PracticeList({ items }: { items: Practice[] }) {
                 <Rich text={item.text} />
               </p>
             </div>
-            <Button onClick={() => openPractice(item)}>
+            <Button onClick={() => openPractice(item, from)}>
               {done && item.to === 'quest' ? 'Пройти ещё раз' : PRACTICE_BUTTON[item.to]}
               <ArrowRight aria-hidden className="size-4" />
             </Button>
@@ -190,7 +191,7 @@ function Content({ lesson }: { lesson: Lesson }) {
       </Section>
       {lesson.winbox && (
         <Section title="Где это в WinBox">
-          <Places places={lesson.winbox} />
+          <Places places={lesson.winbox} from={lesson.id} />
         </Section>
       )}
       <Section title="На чём спотыкаются">
@@ -210,19 +211,32 @@ function Content({ lesson }: { lesson: Lesson }) {
       </Section>
       {lesson.practice.length > 0 && (
         <Section title="Теперь руками">
-          <PracticeList items={lesson.practice} />
+          <PracticeList items={lesson.practice} from={lesson.id} />
         </Section>
       )}
       <Section title="Проверь себя">
-        <Quiz questions={lesson.quiz} onPass={() => passLesson(lesson.id)} />
+        <Quiz id={lesson.id} questions={lesson.quiz} onPass={() => passLesson(lesson.id)} />
       </Section>
     </div>
   )
 }
 
+/** Ушёл посреди урока в тренажёр и вернулся - страница стоит там же. Пройденный урок открывается с начала. */
+function useReadingPlace(id: LessonId) {
+  useLayoutEffect(() => {
+    const page = document.documentElement
+    const key = `lesson-scroll:${id}`
+    page.scrollTop = useApp.getState().lessonsDone[id] ? 0 : readSession(key, 0)
+    const remember = () => writeSession(key, page.scrollTop)
+    window.addEventListener('scroll', remember, { passive: true })
+    return () => window.removeEventListener('scroll', remember)
+  }, [id])
+}
+
 export function LessonPage({ id }: { id: LessonId }) {
   const place = lessonInfo(id)
   const lesson = use(loadLesson(id))
+  useReadingPlace(id)
   return (
     <div className="mx-auto grid max-w-[1240px] gap-x-12 gap-y-8 px-4 pt-5 pb-16 sm:px-6 min-[1080px]:grid-cols-[minmax(0,1fr)_260px]">
       <article className="min-w-0 space-y-8">

@@ -28,7 +28,7 @@ function DelayChart({ line }: { line: number[] }) {
   )
 }
 
-/** Очередь к каналу: чем больше чужих посылок впереди, тем дольше ждёт звонок. */
+/** Хвост перед каналом: чем больше чужих посылок впереди, тем дольше ждёт звонок. */
 function Line({ ahead }: { ahead: number }) {
   return (
     <div className="flex items-center gap-2">
@@ -47,7 +47,7 @@ function Line({ ahead }: { ahead: number }) {
 
 const speed = (value: number) => `${value.toLocaleString('ru', { maximumFractionDigits: 1 })} Мбит/с`
 
-/** Один качает, второй звонит: предел для скачивания убирает очередь, в которой застрял звонок. */
+/** Один качает, второй звонит: предел для скачивания убирает хвост, в котором застрял звонок. */
 export default function Queue() {
   const still = useReducedMotion()
   const [mode, setMode] = useState<Mode>('free')
@@ -66,19 +66,19 @@ export default function Queue() {
 
   const told =
     mode === 'free'
-      ? 'Скачивание заняло канал целиком. Звонку нужна всего десятая доля мегабита, но он стоит в общей очереди за чужими посылками, и голос опаздывает.'
+      ? 'Скачивание заняло канал целиком. Звонку нужна всего десятая доля мегабита, но он стоит в общем хвосте за чужими посылками, и голос опаздывает.'
       : full
-        ? `Предел ${limit} Мбит/с не меньше самого канала, поэтому он ничего не держит. Очередь осталась на месте.`
+        ? `Предел ${limit} Мбит/с не меньше самого канала, поэтому он ничего не держит. Хвост остался на месте.`
         : `Скачивание упёрлось в свои ${limit} Мбит/с, и в канале осталось свободное место. Звонок проходит без ожидания, хотя скорости ему никто не добавлял.`
 
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
         <Segmented
-          label="Очередь скорости"
+          label="Правило скорости"
           options={[
-            { value: 'free' as Mode, label: 'Без очереди' },
-            { value: 'limited' as Mode, label: 'С очередью' },
+            { value: 'free' as Mode, label: 'Без предела' },
+            { value: 'limited' as Mode, label: 'С пределом' },
           ]}
           value={mode}
           onChange={setMode}
@@ -94,7 +94,7 @@ export default function Queue() {
       <div className="grid gap-x-8 gap-y-5 min-[720px]:grid-cols-2">
         <div className="space-y-4">
           <div>
-            <p className="mb-1.5 text-[15px] font-medium">Очередь к каналу</p>
+            <p className="mb-1.5 text-[15px] font-medium">Хвост перед каналом</p>
             <Line ahead={Math.round(((delay - CALM) / (TOP - CALM)) * (SLOTS + 1))} />
           </div>
           <dl className="divide-y divide-line border-y border-line text-[16px]">

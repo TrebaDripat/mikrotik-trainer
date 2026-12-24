@@ -13,8 +13,8 @@ export default function PathModule() {
   const openLesson = useApp((state) => state.openLesson)
 
   useEffect(() => {
-    // Новую страницу читают с начала, а в заголовке вкладки браузера стоит её имя.
-    document.documentElement.scrollTop = 0
+    // Урок сам помнит, где его читали. Остальные страницы открываются с начала.
+    if (!lesson) document.documentElement.scrollTop = 0
     document.title = `${lesson ? lessonInfo(lesson).title : page === 'exam' ? 'Проверка знаний' : 'Путь админа'} — Сеть на пальцах`
     if (lesson) openLesson(lesson)
   }, [lesson, page, openLesson])

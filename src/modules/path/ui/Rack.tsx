@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { ArrowRight, Check, ChevronDown, ClipboardList, MousePointerClick } from 'lucide-react'
 import { cx } from '@/shared/cx'
 import { LESSONS, LEVELS, lessonHref, lessonInfo, type LessonId, type LevelId } from '@/shared/lessons'
+import { plural } from '@/shared/plural'
 import { questInfo, questKey, type QuestId } from '@/shared/quests'
 import { TICKETS } from '@/shared/tickets'
 import { useApp } from '@/store'
@@ -158,11 +159,12 @@ export function Rack() {
   const last = useApp((state) => state.lastLesson)
   const best = useApp((state) => state.examBest)
   const passed = LESSONS.filter((lesson) => lessonsDone[lesson.id]).length
-  // Продолжаем с начатого урока, а если он уже пройден - с первого непройденного.
-  const next = last && !lessonsDone[last] ? lessonInfo(last) : (LESSONS.find((lesson) => !lessonsDone[lesson.id]) ?? null)
+  // Главная кнопка ведёт по порядку. Урок, куда только заглянули, - отдельной ссылкой, иначе новичок теряет начало пути.
+  const next = LESSONS.find((lesson) => !lessonsDone[lesson.id]) ?? null
+  const peeked = last && last !== next?.id && !lessonsDone[last] ? lessonInfo(last) : null
   const here = next?.level.id ?? null
   const [open, setOpen] = useState<LevelId | null>(here)
-  const fresh = passed === 0 && last === null
+  const fresh = passed === 0
 
   return (
     <div className="mx-auto grid max-w-[1400px] gap-x-10 gap-y-6 px-4 pt-6 pb-16 sm:px-6 min-[1180px]:grid-cols-[350px_minmax(0,1fr)]">
@@ -181,8 +183,16 @@ export function Rack() {
               <ArrowRight aria-hidden className="size-5 shrink-0" />
             </a>
           )}
+          {peeked && (
+            <p className="mt-3 text-[15px]">
+              Был открыт урок{' '}
+              <a href={lessonHref(peeked.id)} className="font-medium underline underline-offset-4 hover:bg-tape-soft">
+                «{peeked.title}»
+              </a>
+            </p>
+          )}
           <p className="mt-4 text-[15px] text-ink-2 tabular-nums">
-            {passed === 0 ? `Всего ${LESSONS.length} уроков, каждый на 5–10 минут.` : `Пройдено уроков: ${passed} из ${LESSONS.length}.`}{' '}
+            {passed === 0 ? `Всего ${LESSONS.length} ${plural(LESSONS.length, 'урок', 'урока', 'уроков')}, каждый на 5–10 минут.` : `Пройдено уроков: ${passed} из ${LESSONS.length}.`}{' '}
             <a href="#/path/exam" className="font-medium text-ink underline underline-offset-4 hover:bg-tape-soft">
               Проверить себя
             </a>

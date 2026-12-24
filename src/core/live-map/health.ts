@@ -42,6 +42,8 @@ export function nodeTrouble(node: MapNode, config: RouterConfig, version: RosVer
  */
 export function nodeStates(config: RouterConfig, version: RosVersion, past: RouterConfig[]): Record<MapNodeId, NodeState> {
   const state = (node: MapNode): NodeState => {
+    // Узел «Интернет» проверяет ноутбук. Нет адреса у самого ноутбука - виноват не интернет, красить его нечестно.
+    if (node.id === 'internet' && !runProbe('laptop-address', config, version).ok) return 'idle'
     const trouble = nodeTrouble(node, config, version, past)
     if (trouble === null) return 'ok'
     return past.some((before) => runProbe(trouble.id, before, version).ok) ? 'broken' : 'idle'

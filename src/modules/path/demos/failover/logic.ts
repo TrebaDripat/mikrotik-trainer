@@ -2,7 +2,7 @@
 export type Fault = 'none' | 'cable' | 'gateway' | 'beyond'
 
 export interface Watch {
-  /** Галочка Check Gateway: роутер сам спрашивает ближайший шлюз. */
+  /** Поле Check Gateway: роутер сам спрашивает ближайший шлюз. */
   checkGateway: boolean
   /** Проверка адреса, который стоит дальше шлюза. */
   checkFar: boolean

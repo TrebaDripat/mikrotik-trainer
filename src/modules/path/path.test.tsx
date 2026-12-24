@@ -26,6 +26,7 @@ const open = async (hash: string) => {
 
 beforeEach(() => {
   localStorage.clear()
+  sessionStorage.clear()
   useApp.setState(useApp.getInitialState(), true)
 })
 
@@ -37,12 +38,13 @@ describe('шкаф со ступенями', () => {
     expect(screen.getAllByRole('button', { name: /^Ступень/ })).toHaveLength(LEVELS.length)
   })
 
-  it('дальше продолжает с начатого урока, а пройденный пропускает', async () => {
+  it('дальше ведёт по порядку, а урок, куда только заглянули, даёт отдельной ссылкой', async () => {
     useApp.setState({ lastLesson: 'mask', lessonsDone: { network: true } })
     await open('#/path')
-    expect(screen.getByRole('link', { name: /Продолжить/ })).toHaveAttribute('href', '#/path/mask')
-    act(() => app().passLesson('mask'))
     expect(screen.getByRole('link', { name: /Продолжить/ })).toHaveAttribute('href', '#/path/devices')
+    expect(screen.getByRole('link', { name: '«Маска подсети»' })).toHaveAttribute('href', '#/path/mask')
+    act(() => app().passLesson('mask'))
+    expect(screen.queryByRole('link', { name: '«Маска подсети»' })).toBeNull()
   })
 })
 
@@ -69,6 +71,7 @@ describe('урок', () => {
     const practice = await screen.findByRole('region', { name: 'Теперь руками' })
     await user.click(within(practice).getByRole('button', { name: 'Взять заявку' }))
     expect(app().pendingWork).toEqual({ ticket: 'dead-port' })
+    expect(app().returnTo).toBe('mac-switch')
     expect(location.hash).toBe('#/winbox')
   })
 })

@@ -17,7 +17,7 @@ import { useTopWindow, WindowInfo } from './Explain'
 import { useQuestNow } from './quest-now'
 import { QuietButton } from './QuietButton'
 import { QuestList } from './QuestList'
-import { beginQuest, dismissFinish, dismissVersionDiff, useCoach } from './state'
+import { beginQuest, dismissFinish, dismissVersionDiff, leaveOffice, useCoach } from './state'
 import { StepView } from './StepView'
 import { Words } from './Words'
 
@@ -38,6 +38,20 @@ function OtherVersion({ what, title, version, onLeave }: { what: 'Квест' | 
         </Button>
         <QuietButton onClick={onLeave}>{what === 'Квест' ? 'Выйти из квеста' : 'Отложить заявку'}</QuietButton>
       </div>
+    </Panel>
+  )
+}
+
+/** Окно открыли из урока, а роутер ещё пустой: показываем готовый офис и честно об этом говорим. */
+function ReadyOffice() {
+  return (
+    <Panel aria-label="Готовый офис" className="space-y-2 p-4">
+      <p className="text-[15px]">
+        <b className="font-semibold">Это готовый офис из урока:</b> всё уже настроено, смотри и щёлкай. Свой роутер с нуля начинается в квесте 1.
+      </p>
+      <Button size="sm" className="min-h-9" onClick={leaveOffice}>
+        Вернуть пустой роутер
+      </Button>
     </Panel>
   )
 }
@@ -136,6 +150,7 @@ export function CoachPanel() {
   const leaveQuest = useApp((s) => s.leaveQuest)
   const leaveTicket = useApp((s) => s.leaveTicket)
   const tab = useCoach((s) => s.tab)
+  const office = useCoach((s) => s.office)
   const seenFinish = useCoach((s) => s.seenFinish)
   const switched = useCoach((s) => s.seenVersion) !== version
   const now = useQuestNow()
@@ -154,17 +169,18 @@ export function CoachPanel() {
   return (
     <div className="gap-3 max-[1099px]:grid min-[700px]:max-[1099px]:grid-cols-[minmax(0,1fr)_330px] min-[1100px]:flex min-[1100px]:h-full min-[1100px]:flex-col min-[1100px]:overflow-y-auto min-[1100px]:[scrollbar-width:thin] min-[1100px]:*:shrink-0">
       {/* На широком экране обёртки как будто нет: панели стоят в одной колонке со схемой. На узком она прокручивается сама, а схема стоит рядом. */}
-      <div ref={column} className="max-[1099px]:grid max-[1099px]:max-h-[360px] max-[1099px]:content-start max-[1099px]:gap-3 max-[1099px]:overflow-y-auto max-[1099px]:[scrollbar-width:thin] min-[1100px]:contents min-[1100px]:*:shrink-0">
+      <div ref={column} className="max-[1099px]:grid min-[700px]:max-[1099px]:h-[372px] max-[699px]:max-h-[360px] max-[1099px]:content-start max-[1099px]:gap-3 max-[1099px]:overflow-y-auto max-[1099px]:[scrollbar-width:thin] min-[1100px]:contents min-[1100px]:*:shrink-0">
         {now && <StepView now={now} />}
         {active && !now && <OtherVersion what="Квест" title={questInfo(active.id).title} version={active.version} onLeave={leaveQuest} />}
         {finished && <Finished id={finished.id} version={finished.version} />}
         {ticket && (ticket.version === version ? <TicketView active={ticket} /> : <OtherVersion what="Заявка" title={ticketInfo(ticket.id).title} version={ticket.version} onLeave={leaveTicket} />)}
         {closed && <TicketDebrief id={closed.id} gaveUp={closed.gaveUp} />}
         {switched && !now && !ticket && <VersionSummary version={version} className={cx((finished || closed) && 'order-5')} />}
+        {free && <Segmented label="Чем заняться" options={[...TABS]} value={tab} onChange={(value) => useCoach.setState({ tab: value })} className="self-start justify-self-start" />}
+        {free && office && <ReadyOffice />}
         {free && top !== undefined && <WindowInfo />}
         {free && (
           <>
-            <Segmented label="Чем заняться" options={[...TABS]} value={tab} onChange={(value) => useCoach.setState({ tab: value })} className="self-start" />
             {tab === 'quests' ? <QuestList /> : <TicketList />}
           </>
         )}
@@ -176,7 +192,7 @@ export function CoachPanel() {
         )}
       </div>
       {/* Схема стоит на своём месте при любой колонке: иначе она пропустит полёт пакета после квеста. */}
-      <LiveMap className={cx('self-start', (finished || closed) && 'order-2', ticket && 'order-1')} />
+      <LiveMap className={cx('self-start', now && 'max-[699px]:hidden', (finished || closed) && 'order-2', ticket && 'order-1')} />
     </div>
   )
 }

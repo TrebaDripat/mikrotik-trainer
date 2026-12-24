@@ -68,6 +68,19 @@ describe('кто сейчас качает', () => {
     for (const id of ['laptop-internet', 'phone-internet', 'guest-internet', 'outside-camera'] as const) expect(runProbe(id, config, version).ok).toBe(true)
   })
 
+  it('узкая маска у роутера: запросы офиса видны, ответов нет', () => {
+    const tight = updateItem(office('v6'), 'addresses', 'address:1', { address: '192.168.88.1/32', network: '192.168.88.1' })
+    expect(states(tight)).toMatchObject({ 'laptop-53': 'answer-lost', 'laptop-3478': 'answer-lost', 'phone-53': 'answer-lost', 'guest-443': 'works' })
+    expect(flowsOf(worldOf(tight, 'v6')).find((flow) => flow.id === 'laptop-3478')).toMatchObject({ down: 0 })
+  })
+
+  it('маршрут на мёртвый шлюз соединение не прячет, а запрет Firewall прячет', () => {
+    const config = addItem(office('v6'), 'routes', route('203.0.113.99', '128.0.0.0/1'))
+    expect(flowsOf(worldOf(config, 'v6')).find((flow) => flow.id === 'laptop-443')).toMatchObject({ state: 'astray', sentFrom: PLAN.wanAddress })
+    const closed = { ...config, filter: [filterRule(config, { chain: 'forward', action: 'drop' }), ...config.filter] }
+    expect(states(closed)).toMatchObject({ 'laptop-443': 'stuck' })
+  })
+
   it('без имён звонок живёт, а сайты нет', () => {
     const config = office('v6')
     expect(states({ ...config, dns: { ...config.dns, allowRemoteRequests: false } })).toMatchObject({ 'laptop-53': 'no-answer', 'laptop-3478': 'works', 'phone-53': 'no-answer' })

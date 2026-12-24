@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Check, X } from 'lucide-react'
 import { cx } from '@/shared/cx'
+import { useSessionState } from '@/shared/session'
 import { Rich } from '@/shared/ui'
 import { shuffled } from '../shuffle'
 import type { Question } from '../types'
@@ -54,8 +55,8 @@ export function QuestionView({ question, number, chosen, onChoose }: { question:
 }
 
 /** «Проверь себя»: когда на все вопросы ответили верно, урок пройден. */
-export function Quiz({ questions, onPass }: { questions: Question[]; onPass: () => void }) {
-  const [answers, setAnswers] = useState<readonly (readonly number[])[]>(() => questions.map(() => []))
+export function Quiz({ id, questions, onPass }: { id: string; questions: Question[]; onPass: () => void }) {
+  const [answers, setAnswers] = useSessionState<readonly (readonly number[])[]>(`lesson-quiz:${id}:${questions.length}`, () => questions.map(() => []))
   const solved = questions.filter((question, index) => answers[index]!.includes(question.right)).length
 
   const choose = (index: number, option: number) => {

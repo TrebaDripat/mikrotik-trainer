@@ -5,7 +5,7 @@ import type { RosVersion, RouterConfig } from '@/core/router/types'
 import { runProbe } from '@/core/sim/evaluate'
 import { TICKETS, type TicketId } from '@/shared/tickets'
 import { TICKET_DEFS } from './data'
-import { canBeIn, ticketDef, ticketState } from './engine'
+import { canBeIn, linesFor, ticketDef, ticketState } from './engine'
 
 type Change = (config: RouterConfig, version: RosVersion) => RouterConfig
 
@@ -34,10 +34,11 @@ describe.each(cases)('$name', ({ ticket, version }) => {
   })
 
   it('слова на месте: что известно, три подсказки, разбор', () => {
-    expect(ticket.known.length).toBeGreaterThanOrEqual(2)
+    const [known, path] = [linesFor(ticket.known, version), linesFor(ticket.debrief.path, version)]
+    expect(known.length).toBeGreaterThanOrEqual(2)
     expect(new Set(ticket.hints(version)).size).toBe(3)
-    expect(ticket.debrief.path.length).toBeGreaterThanOrEqual(3)
-    const texts = [...ticket.known, ...ticket.hints(version), ticket.debrief.cause, ...ticket.debrief.path, ticket.debrief.prevent]
+    expect(path.length).toBeGreaterThanOrEqual(3)
+    const texts = [...known, ...ticket.hints(version), ticket.debrief.cause, ...path, ticket.debrief.prevent]
     for (const text of texts) {
       expect(text).not.toMatch(/ - |!|"| {2}/)
       expect(text.split('`').length % 2).toBe(1)

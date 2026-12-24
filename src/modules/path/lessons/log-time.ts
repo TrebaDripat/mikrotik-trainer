@@ -47,8 +47,8 @@ export const lesson: Lesson = {
       kind: 'steps',
       items: [
         'Посмотри на `System > Clock`: совпадает ли время со стеной и верный ли часовой пояс.',
-        'Включи клиент точного времени и впиши сервер, например `pool.ntp.org`.',
-        'Подожди минуту и проверь, что он сверился: в v7 это слово `synchronized`.',
+        'Включи клиент точного времени и впиши сервер, например `pool.ntp.org`. В v7 имя пишут в `NTP Servers`, в v6 — в `Server DNS Names`: поля `Primary` и `Secondary` там ждут IP-адрес.',
+        'Подожди минуту и проверь, что он сверился: в v7 появится слово `synchronized`, в v6 заполнится поле `Last Update`.',
         'Открой `Log`: у новых строк уже правильное время. Старые записаны по сбитым часам и сами не исправятся.',
       ],
     },
@@ -57,7 +57,7 @@ export const lesson: Lesson = {
   winbox: [
     { task: 'Прочитать журнал', path: { both: 'Log' }, note: 'Ошибки написаны красным. `Freeze` останавливает список, чтобы строки не убегали.', open: { windowId: 'log' } },
     { task: 'Проверить часы и пояс', path: { both: 'System > Clock' }, note: 'Ставишь пояс руками — сначала сними `Time Zone Autodetect`.' },
-    { task: 'Включить сверку времени', path: { v6: 'System > SNTP Client', v7: 'System > NTP Client' }, note: '`Enabled` и адрес сервера.' },
+    { task: 'Включить сверку времени', path: { v6: 'System > SNTP Client', v7: 'System > NTP Client' }, note: '`Enabled` и имя сервера: в v7 поле `NTP Servers`, в v6 — `Server DNS Names`.' },
     { task: 'Отправлять копию журнала', path: { both: 'System > Logging' }, note: 'На вкладке `Actions` указывают, куда слать, на `Rules` — какие темы.' },
   ],
   mistakes: [

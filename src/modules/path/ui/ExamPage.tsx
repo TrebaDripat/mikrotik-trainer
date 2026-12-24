@@ -1,6 +1,7 @@
-import { use, useState } from 'react'
+import { use, useMemo } from 'react'
 import { ArrowRight, RotateCcw } from 'lucide-react'
 import { lessonHref, lessonInfo } from '@/shared/lessons'
+import { useSessionState } from '@/shared/session'
 import { Button, Rich } from '@/shared/ui'
 import { useApp } from '@/store'
 import { PASS_SHARE, pickExam, type ExamQuestion } from '../exam'
@@ -59,38 +60,35 @@ function Result({ exam, answers, onAgain }: { exam: ExamQuestion[]; answers: num
 
 function Exam({ lessons }: { lessons: Lesson[] }) {
   const saveExam = useApp((state) => state.saveExam)
-  const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1e9))
-  const [exam, setExam] = useState(() => pickExam(lessons, seed))
-  /** Все нажатые варианты по каждому вопросу; в счёт идёт только первый. */
-  const [chosen, setChosen] = useState<number[][]>([])
-  const [at, setAt] = useState(0)
+  /** chosen - все нажатые варианты по каждому вопросу; в счёт идёт только первый. Переживает «Назад» и обновление страницы. */
+  const [{ seed, chosen, at }, setState] = useSessionState<{ seed: number; chosen: number[][]; at: number }>('exam', () => ({ seed: Math.floor(Math.random() * 1e9), chosen: [], at: 0 }))
+  const exam = useMemo(() => pickExam(lessons, seed), [lessons, seed])
   const current = exam[at]
-
-  const again = () => {
-    setSeed(seed + 1)
-    setExam(pickExam(lessons, seed + 1))
-    setChosen([])
-    setAt(0)
-  }
+  const again = () => setState({ seed: seed + 1, chosen: [], at: 0 })
   if (!current) return <Result exam={exam} answers={chosen.map((options) => options[0]!)} onAgain={again} />
 
   const now = chosen[at] ?? []
   const solved = now.includes(current.question.right)
   const next = () => {
     if (at === exam.length - 1) saveExam(exam.filter((item, index) => chosen[index]?.[0] === item.question.right).length / exam.length)
-    setAt(at + 1)
+    setState({ seed, chosen, at: at + 1 })
   }
   return (
     <div className="space-y-6">
-      <p className="text-[15px] text-ink-2 tabular-nums">
+      <p className="flex flex-wrap items-center gap-x-4 text-[15px] text-ink-2 tabular-nums">
         Вопрос {at + 1} из {exam.length}
+        {at > 0 && (
+          <Button look="ghost" size="sm" onClick={again}>
+            Начать заново
+          </Button>
+        )}
       </p>
       <QuestionView
         key={current.question.ask}
         question={current.question}
         number={at + 1}
         chosen={now}
-        onChoose={(option) => setChosen(Object.assign([...chosen], { [at]: [...now, option] }))}
+        onChoose={(option) => setState({ seed, at, chosen: Object.assign([...chosen], { [at]: [...now, option] }) })}
       />
       <Button look="primary" disabled={!solved} onClick={next}>
         {at === exam.length - 1 ? 'Показать итог' : 'Дальше'}

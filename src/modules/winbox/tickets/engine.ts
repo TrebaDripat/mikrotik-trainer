@@ -6,9 +6,11 @@ import type { TicketId } from '@/shared/tickets'
 import { useApp } from '@/store'
 import { switchVersion } from '../engine/actions'
 import { TICKET_DEFS } from './data'
-import type { TicketDef } from './types'
+import type { Lines, TicketDef } from './types'
 
 export const ticketDef = (id: TicketId): TicketDef | undefined => TICKET_DEFS.find((ticket) => ticket.id === id)
+
+export const linesFor = (lines: Lines, version: RosVersion): string[] => (typeof lines === 'function' ? lines(version) : lines)
 
 export const canBeIn = (ticket: TicketDef, version: RosVersion): boolean => !ticket.versions || ticket.versions.includes(version)
 

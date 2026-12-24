@@ -21,7 +21,7 @@ export const discoverySettingsDialog = defineDialog<DiscoveryDraft>({
       id: 'discovery',
       label: 'Discovery',
       fields: [
-        { kind: 'select', key: 'discovery', label: 'Interface', options: discoveryOptions, hint: `Список интерфейсов, на которых роутер объявляет себя и слушает других. ${PLAN.lanList} — только своя сеть, none — нигде. Со значением none роутер пропадёт из списка Neighbors в WinBox, но по адресу войти можно.` },
+        { kind: 'select', key: 'discovery', label: 'Interface', options: discoveryOptions, hint: `Список интерфейсов, на которых роутер объявляет себя и слушает других. ${PLAN.lanList} — только своя сеть, none — нигде. Со значением none роутер пропадёт из списка Neighbors в WinBox, но по адресу войти можно. На живом роутере перед полем бывает квадратик «!»: с ним ${PLAN.lanList} значит «все, кроме своих», поэтому его снимают.` },
         grey('interval', 'Discover Interval', '00:00:30', 'Как часто повторять объявление.', ['v7']),
         grey('lldpMed', 'LLDP MED', 'yes', 'Дополнения к LLDP для IP-телефонов.', ['v7']),
         MED_VLAN,

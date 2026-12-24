@@ -13,8 +13,11 @@ const TOLD: Record<Outcome['result'], string> = {
   fits: 'Пакет меньше узкого места и проходит целиком.',
   trimmed: 'Роутер вписал в начало разговора меньший MSS. Обе стороны сразу режут файл на куски, которые пролезут, и застревать нечему.',
   split: 'Дробить можно, и роутер разрезал пакет на два. Доедет, но работы вдвое больше, а потеря любого куска губит весь пакет.',
-  stuck: 'Пакет не пролез, а резать его запрещено. Роутер выбросил его и отправил назад записку «слишком большой». Если записку по дороге кто-то съел, отправитель шлёт такой же пакет снова и снова.',
+  stuck: 'Пакет не пролез, а резать его запрещено. Роутер выбросил его и отправил назад записку «слишком большой», но она не дошла. Отправитель ничего не знает и шлёт такой же пакет снова и снова.',
+  shrunk: 'Первый большой пакет роутер выбросил, но записка «слишком большой» дошла. Отправитель сам уменьшил пакеты, и файл поехал.',
 }
+
+const PING_TOLD = 'Пакет не пролез, и роутер его выбросил. Записка «слишком большой» дошла, но меньше ping от неё не станет: его размер задаёшь ты.'
 
 /** Ползунок размера пакета и узкое место на дороге: видно, почему ping идёт, а файл стоит. */
 export default function Mtu() {
@@ -22,9 +25,10 @@ export default function Mtu() {
   const [size, setSize] = useState<number>(ROAD)
   const [whole, setWhole] = useState(true)
   const [mss, setMss] = useState(false)
+  const [noteLost, setNoteLost] = useState(true)
   const still = useReducedMotion()
   const slider = useId()
-  const { result, parts } = drive({ kind, size, whole, mss })
+  const { result, parts } = drive({ kind, size, whole, mss, noteLost })
   const stuck = result === 'stuck'
 
   const chooseKind = (next: Kind) => {
@@ -33,8 +37,8 @@ export default function Mtu() {
   }
 
   const office = [
-    { name: 'Обычный ping, 60 байт', ok: drive({ kind: 'ping', size: PING, whole, mss }).result !== 'stuck', yes: 'отвечает', no: 'молчит' },
-    { name: 'Большой файл, пакеты по 1500', ok: drive({ kind: 'file', size: ROAD, whole, mss }).result !== 'stuck', yes: 'копируется', no: 'стоит на месте' },
+    { name: 'Обычный ping, 60 байт', ok: drive({ kind: 'ping', size: PING, whole, mss, noteLost }).result !== 'stuck', yes: 'отвечает', no: 'молчит' },
+    { name: 'Большой файл, пакеты по 1500', ok: drive({ kind: 'file', size: ROAD, whole, mss, noteLost }).result !== 'stuck', yes: 'копируется', no: 'стоит на месте' },
   ]
 
   return (
@@ -91,6 +95,10 @@ export default function Mtu() {
           <input type="checkbox" checked={whole} onChange={(event) => setWhole(event.target.checked)} className="size-5 accent-ink" />
           На пакетах стоит «Не дробить»
         </label>
+        <label className="flex min-h-10 cursor-pointer items-center gap-2 text-[16px]">
+          <input type="checkbox" checked={noteLost} onChange={(event) => setNoteLost(event.target.checked)} className="size-5 shrink-0 accent-ink" />
+          Записку «слишком большой» по дороге выбрасывают
+        </label>
         <Button look={mss ? 'secondary' : 'primary'} onClick={() => setMss(!mss)}>
           <Wrench aria-hidden className="size-4" />
           {mss ? 'Вернуть MSS как было' : 'Подправить MSS'}
@@ -112,7 +120,7 @@ export default function Mtu() {
       </ul>
 
       <p role="status" className="min-h-[4.5em] max-w-[68ch] text-[16px]">
-        {TOLD[result]}
+        {stuck && !noteLost ? PING_TOLD : TOLD[result]}
         {stuck && mss && ' MSS здесь не помог: это договорённость TCP, а ping в ней не участвует.'}
       </p>
     </div>

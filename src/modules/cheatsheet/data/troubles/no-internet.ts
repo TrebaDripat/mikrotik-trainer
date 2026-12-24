@@ -12,6 +12,7 @@ export const noInternet: Trouble = {
         id: 'ping',
         title: 'Есть ли интернет у самого роутера',
         path: ['Tools', 'Ping'],
+        open: { window: 'ping' },
         text: 'Впиши в `Ping To` адрес 8.8.8.8 и нажми `Start`. Ответы идут — провайдер ни при чём, переходи сразу к пятому пункту.',
         picture: { kind: 'list', title: 'Ping', columns: ['Host', 'Time'], rows: [{ cells: ['8.8.8.8', '12ms'] }, { cells: ['8.8.8.8', '11ms'] }] },
         otherwise: [{ see: 'timeout или другая ошибка', text: 'Роутер сам сидит без интернета. Причина в одном из трёх следующих пунктов.' }],

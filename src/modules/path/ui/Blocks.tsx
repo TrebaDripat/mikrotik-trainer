@@ -1,4 +1,4 @@
-import { Component, Suspense, type ReactNode } from 'react'
+import { Component, lazy, Suspense, type ComponentType, type ReactNode } from 'react'
 import { Info } from 'lucide-react'
 import { Rich } from '@/shared/ui'
 import { DEMOS, type DemoId } from '../demos'
@@ -37,15 +37,24 @@ class DemoBoundary extends Component<{ children: ReactNode }, { failed: boolean 
 }
 const DemoMissing = () => <p className="text-ink-2">Живая картинка не открылась. Текст урока понятен и без неё.</p>
 
+const EmbeddedScenario = lazy(() => import('@/modules/packets/Embedded'))
+
 function DemoBlock({ id, caption }: { id: DemoId; caption: string }) {
   const Demo = DEMOS[id]
+  return <Figure caption={caption}>{Demo ? <LazyDemo view={Demo} /> : <DemoMissing />}</Figure>
+}
+const LazyDemo = ({ view: View }: { view: ComponentType }) => <View />
+
+function Figure({ caption, children }: { caption: string; children: ReactNode }) {
   return (
     <figure className="overflow-hidden rounded-xl border border-line bg-paper">
       <figcaption className="border-b border-line bg-sunken px-4 py-2.5 text-[15px] font-medium sm:px-5">
         <Rich text={caption} />
       </figcaption>
       <div className="p-4 sm:p-5">
-        <DemoBoundary>{Demo ? <Suspense fallback={<div className="h-64" />}>{<Demo />}</Suspense> : <DemoMissing />}</DemoBoundary>
+        <DemoBoundary>
+          <Suspense fallback={<div className="h-64" />}>{children}</Suspense>
+        </DemoBoundary>
       </div>
     </figure>
   )
@@ -131,6 +140,12 @@ function OneBlock({ block }: { block: Block }) {
       )
     case 'demo':
       return <DemoBlock id={block.id} caption={block.caption} />
+    case 'scenario':
+      return (
+        <Figure caption={block.caption}>
+          <EmbeddedScenario id={block.id} />
+        </Figure>
+      )
     case 'order':
       return <OrderBlock key={block.ask} {...block} />
     case 'sort':

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { BEARABLE, CALL, CALM, CHANNEL, climb, loadOf } from './logic'
 
 describe('скачивание и звонок в одном канале', () => {
-  it('без очереди скачивание забирает весь канал, и звонок ждёт дольше терпимого', () => {
+  it('без предела скачивание забирает весь канал, и звонок ждёт дольше терпимого', () => {
     const load = loadOf('free', 20)
     expect(load.download + CALL).toBeCloseTo(CHANNEL)
     expect(load.delay).toBeGreaterThan(BEARABLE)

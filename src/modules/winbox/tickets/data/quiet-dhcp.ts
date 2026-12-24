@@ -12,8 +12,8 @@ export const ticket: TicketDef = {
     'Телефон, который зашёл в офисный Wi-Fi сегодня, тоже без интернета. У гостей в холле всё работает.',
     'Вчера вечером кто-то заходил в роутер: «хотел перезапустить раздачу адресов».',
   ],
-  solved: ['laptop-address', 'laptop-internet', 'camera-address', 'phone-internet', 'outside-camera', 'guest-isolation'],
-  keep: ['router-internet', 'guest-internet'],
+  solved: ['laptop-address', 'laptop-internet', 'camera-address', 'phone-internet', 'outside-camera'],
+  keep: ['router-internet', 'guest-internet', 'guest-isolation'],
   careless: leftOpen,
   hints: () => [
     'Адрес 169.254 компьютер придумал себе сам: он спрашивал, и ему никто не ответил. Кто в этой сети должен раздавать адреса?',

@@ -46,7 +46,7 @@ export const lesson: Lesson = {
   ],
   winbox: [
     { task: 'Есть ли маршрут наружу', path: { both: 'IP > Routes' }, note: 'Нужна активная строка 0.0.0.0/0.', open: { windowId: 'routes' } },
-    { task: 'Дошло ли дело до разговора', path: { both: 'IP > Firewall > Connections' }, note: 'Нет строки с адресом сайта — пакет до роутера не дошёл или его адрес не узнали. Есть, но syn-sent — сервер не ответил. established — сеть своё дело сделала.', open: { windowId: 'firewall', tabId: 'connections' } },
+    { task: 'Дошло ли дело до разговора', path: { both: 'IP > Firewall > Connections' }, note: 'Нет строки с адресом сайта — пакет не дошёл до роутера, имя не превратилось в адрес или первый пакет выбросило правило в `forward`: посмотри, растёт ли `Packets` у запрета. Есть, но syn-sent — сервер не ответил. established — сеть своё дело сделала.', open: { windowId: 'firewall', tabId: 'connections' } },
   ],
   mistakes: [
     { see: 'На собеседовании рассказ начинается сразу с «сервер отвечает»', because: 'Пропущена дорога: имя, шлюз, маршрут, NAT. Для сетевого админа это и есть главное.', fix: 'Начинай с «у компьютера уже есть адрес, шлюз и DNS» и иди по порядку.' },

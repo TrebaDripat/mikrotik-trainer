@@ -97,13 +97,15 @@ const MAKE: Record<TaskKind, (random: Random, level: Level) => Task> = {
     if (!together && it.prefix >= 24 && Math.floor(other / 256) !== Math.floor(it.ip / 256)) other = network - size + between(random, 1, Math.max(1, size - 2))
     const same = sameSubnet(it.ip, other, it.prefix)
     const options = ['Напрямую: они в одной сети', 'Только через роутер: сети разные']
-    const ruler = rulerOf(it)
+    // У /24 решает третье число: линейка четвёртого тут только запутает.
+    const whole = it.prefix === 24
+    const ruler = whole ? null : rulerOf(it)
     return {
       kind: 'neighbours',
       ask: `${formatIp(it.ip)} и ${formatIp(other)}, у обоих маска /${it.prefix}. Как они поговорят?`,
       options,
       right: same ? 0 : 1,
-      solution: [...findRoom(it), `${it.prefix >= 24 ? last(other) : formatIp(other)} ${same ? 'в этой же комнате, роутер не нужен' : 'уже в другой, поэтому посылка пойдёт через шлюз'}.`],
+      solution: [...(whole ? ['Маска /24: сеть — это первые три числа. Сравни их.'] : findRoom(it)), `${it.prefix > 24 ? last(other) : formatIp(other)} ${same ? 'в этой же комнате, роутер не нужен' : 'уже в другой, поэтому посылка пойдёт через шлюз'}.`],
       ruler: ruler && { ...ruler, other: last(other) },
     }
   },

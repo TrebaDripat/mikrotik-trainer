@@ -32,6 +32,16 @@ describe('задачи на подсети', () => {
     }
   })
 
+  it('соседи с /24: решение сравнивает адреса целиком, а не последнее число', () => {
+    const whole = Array.from({ length: 1200 }, (_, n) => makeTask(5, n, 'hard')).filter((task) => task.kind === 'neighbours' && task.ask.includes('маска /24'))
+    expect(new Set(whole.map((task) => task.right)).size).toBe(2)
+    for (const { ask, solution, ruler } of whole) {
+      const other = ask.match(/\d+(?:\.\d+){3}/g)![1]!
+      expect(solution.at(-1)).toContain(other)
+      expect(ruler).toBeNull()
+    }
+  })
+
   it('подобранная маска вмещает всех, а следующая уже нет', () => {
     for (const { ask, options, right } of of('fit')) {
       const need = Number(ask.match(/на (\d+)/)![1]) + 1

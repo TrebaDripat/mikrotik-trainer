@@ -9,7 +9,7 @@ const written = LESSONS.flatMap((place) => {
   return file ? [[place.id, file.lesson] as const] : []
 })
 
-const INTERACTIVE = ['demo', 'order', 'sort', 'pick', 'cards']
+const INTERACTIVE = ['demo', 'scenario', 'order', 'sort', 'pick', 'cards']
 
 /** Все строки урока вместе с местом, где они стоят: ошибка сразу показывает, что править. */
 function strings(value: unknown, path = ''): [string, string][] {

@@ -56,6 +56,8 @@ export type Block =
   | { kind: 'screen'; title: string; lines: string[] }
   /** Живая картинка из папки demos. */
   | { kind: 'demo'; id: DemoId; caption: string }
+  /** Сценарий из «Теории пакетов» прямо в уроке: посылки летят по шагам. */
+  | { kind: 'scenario'; id: ScenarioId; caption: string }
   /** Расставить по порядку. items записаны сразу в верном порядке, перемешает их сама страница. */
   | { kind: 'order'; ask: string; items: string[]; why: string }
   /** Разложить по двум-трём полкам. bin - номер полки в bins. */

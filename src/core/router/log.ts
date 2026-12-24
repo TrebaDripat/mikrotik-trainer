@@ -109,12 +109,13 @@ function events(before: RouterConfig | null, after: RouterConfig, version: RosVe
   return [...links, ...wan, ...leases]
 }
 
-/** Вход админа: по IP, если он есть, иначе по MAC-адресу ноутбука. */
+/** Вход админа: по IP, если он есть, иначе по MAC-адресу. Из выключенного порта не войти, тогда админ заходит с телефона. */
 function login(config: RouterConfig, version: RosVersion): Event {
   const { addresses, hosts } = runtimeOf(config, version)
-  const address = hosts.laptop.address ?? ''
-  const near = hosts.laptop.source !== 'apipa' && addresses.some((item) => !item.disabled && inCidr(address, item.address))
-  return { topics: 'system,info,account', message: `user ${adminOf(config)} logged in from ${near ? address : HOSTS.laptop.mac} via winbox` }
+  const seat = hosts[hosts.laptop.problem === 'port-disabled' ? 'phone' : 'laptop']
+  const address = seat.address ?? ''
+  const near = seat.source !== 'apipa' && addresses.some((item) => !item.disabled && inCidr(address, item.address))
+  return { topics: 'system,info,account', message: `user ${adminOf(config)} logged in from ${near ? address : HOSTS[seat.id].mac} via winbox` }
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']

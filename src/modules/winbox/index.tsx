@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useApp } from '@/store'
 import { CoachPanel } from './coach/CoachPanel'
 import { Spotlight } from './coach/Spotlight'
-import { beginQuest } from './coach/state'
+import { beginQuest, showOffice, useCoach } from './coach/state'
 import { openWindow, switchVersion } from './engine/actions'
 import { startTicket } from './tickets/engine'
 import { WinBox } from './ui/WinBox'
@@ -16,6 +16,7 @@ export default function WinboxModule() {
   useEffect(() => {
     if (!pending) return
     if (pending.version) switchVersion(pending.version)
+    showOffice()
     openWindow(pending.windowId, pending.tabId)
     clearPendingWindow()
   }, [pending, clearPendingWindow])
@@ -28,6 +29,7 @@ export default function WinboxModule() {
     requestWork(null)
     if ('quest' in work) beginQuest(work.quest, version)
     else startTicket(work.ticket)
+    useCoach.setState({ office: false })
   }, [work])
 
   return (

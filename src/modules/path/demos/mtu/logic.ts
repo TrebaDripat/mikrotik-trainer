@@ -14,18 +14,22 @@ export interface Setup {
   whole: boolean
   /** Роутер подправил MSS. */
   mss: boolean
+  /** Записка «слишком большой» до отправителя не доходит. */
+  noteLost: boolean
 }
 
 export interface Outcome {
-  result: 'fits' | 'trimmed' | 'split' | 'stuck'
+  result: 'fits' | 'trimmed' | 'shrunk' | 'split' | 'stuck'
   /** Какими кусками пакет едет через туннель. */
   parts: number[]
 }
 
-export function drive({ kind, size, whole, mss }: Setup): Outcome {
+export function drive({ kind, size, whole, mss, noteLost }: Setup): Outcome {
   if (size <= TUNNEL) return { result: 'fits', parts: [size] }
   // MSS - договорённость TCP: файл его слушается, ping нет.
   if (mss && kind === 'file') return { result: 'trimmed', parts: [TUNNEL] }
+  // Файл по записке уменьшает пакеты сам, а размер ping задаёт человек.
+  if (whole && !noteLost && kind === 'file') return { result: 'shrunk', parts: [TUNNEL] }
   if (whole) return { result: 'stuck', parts: [size] }
   // Куски, кроме последнего, режутся по 8 байт данных.
   const first = Math.floor((TUNNEL - IP_HEADER) / 8) * 8
