@@ -2,7 +2,11 @@ node_modules
 dist
 *.local
 *.log
+.env
+.env.*
+!.env.example
 .DS_Store
 .idea
 .vscode/*
 !.vscode/extensions.json
+/docs/
